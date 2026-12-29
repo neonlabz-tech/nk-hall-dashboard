@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDefaultPagesForRole } from "@/config/navigation";
 import { hashPassword, requireAuth } from "@/lib/auth";
-import { appendActivityLog, nextSequentialId, readDb, writeDb } from "@/lib/db";
+import {
+  appendActivityLog,
+  getCollections,
+  nextSequentialId,
+  stripMongoId,
+} from "@/lib/db";
 import { isValidEmail } from "@/lib/validation";
 import type { PagePermissionKey, UserRole } from "@/types";
 
@@ -14,10 +19,7 @@ const VALID_PAGES: PagePermissionKey[] = [
   "settings",
 ];
 
-function sanitizePages(
-  pages: unknown,
-  role: UserRole
-): PagePermissionKey[] {
+function sanitizePages(pages: unknown, role: UserRole): PagePermissionKey[] {
   if (!Array.isArray(pages)) return getDefaultPagesForRole(role);
   const filtered = pages.filter(
     (p): p is PagePermissionKey =>
@@ -32,14 +34,18 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = readDb();
-  const users = db.users.map(({ passwordHash: _ignored, ...safe }) => ({
-    ...safe,
-    allowedPages:
-      Array.isArray(safe.allowedPages) && safe.allowedPages.length > 0
-        ? safe.allowedPages
-        : getDefaultPagesForRole(safe.role),
-  }));
+  const cols = await getCollections();
+  const rawUsers = await cols.users.find({}).toArray();
+  const users = rawUsers.map((raw) => {
+    const { passwordHash: _ignored, ...safe } = stripMongoId(raw);
+    return {
+      ...safe,
+      allowedPages:
+        Array.isArray(safe.allowedPages) && safe.allowedPages.length > 0
+          ? safe.allowedPages
+          : getDefaultPagesForRole(safe.role),
+    };
+  });
   return NextResponse.json({ users });
 }
 
@@ -86,8 +92,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
-    const exists = db.users.some(
+    const cols = await getCollections();
+    const existingUsers = await cols.users.find({}).toArray();
+    const exists = existingUsers.some(
       (u) =>
         u.email.toLowerCase() === body.email!.toLowerCase() ||
         u.username.toLowerCase() === body.username!.toLowerCase()
@@ -104,7 +111,7 @@ export async function POST(request: Request) {
     const newUser = {
       id: nextSequentialId(
         "USR-",
-        db.users.map((u) => u.id)
+        existingUsers.map((u) => u.id)
       ),
       name: body.name.trim(),
       username: body.username.trim().toLowerCase(),
@@ -116,16 +123,14 @@ export async function POST(request: Request) {
       createdAt: new Date().toISOString(),
     };
 
-    db.users.push(newUser);
-    appendActivityLog(
-      db,
+    await cols.users.insertOne(newUser);
+    await appendActivityLog(
       auth.user,
       "Settings",
       "USER_CREATED",
       `Created ${newUser.role} account for ${newUser.name} with access to: ${allowedPages.join(", ")}`,
       newUser.id
     );
-    writeDb(db);
 
     const { passwordHash: _ignored, ...safeUser } = newUser;
     return NextResponse.json({ user: safeUser }, { status: 201 });
@@ -158,8 +163,8 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const db = readDb();
-    const target = db.users.find((u) => u.id === body.id);
+    const cols = await getCollections();
+    const target = await cols.users.findOne({ id: body.id });
     if (!target) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
@@ -170,8 +175,10 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (body.active !== undefined) target.active = body.active;
-    if (body.role !== undefined) target.role = body.role;
+    const updates: Record<string, unknown> = {};
+    const nextRole = body.role ?? target.role;
+    if (body.active !== undefined) updates.active = body.active;
+    if (body.role !== undefined) updates.role = body.role;
     if (body.allowedPages !== undefined) {
       if (body.allowedPages.length === 0) {
         return NextResponse.json(
@@ -179,20 +186,24 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
-      target.allowedPages = sanitizePages(body.allowedPages, target.role);
+      updates.allowedPages = sanitizePages(body.allowedPages, nextRole);
     }
 
-    appendActivityLog(
-      db,
+    await cols.users.updateOne({ id: target.id }, { $set: updates });
+    const updated = await cols.users.findOne({ id: target.id });
+
+    await appendActivityLog(
       auth.user,
       "Settings",
       "USER_UPDATED",
-      `Updated account ${target.email} (Role: ${target.role}, Active: ${target.active}, Pages: ${(target.allowedPages ?? []).join(", ")})`,
+      `Updated account ${target.email} (Role: ${nextRole}, Active: ${updated?.active}, Pages: ${(updated?.allowedPages ?? []).join(", ")})`,
       target.id
     );
-    writeDb(db);
 
-    const { passwordHash: _ignored, ...safeUser } = target;
+    if (!updated) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+    const { passwordHash: _ignored, ...safeUser } = stripMongoId(updated);
     return NextResponse.json({ user: safeUser });
   } catch {
     return NextResponse.json(

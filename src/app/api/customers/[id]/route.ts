@@ -1,228 +1,180 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import {
-  appendActivityLog,
-  calculatePaymentStatus,
-  checkHallAvailability,
-  nextSequentialId,
-  readDb,
-  writeDb,
-} from "@/lib/db";
-import { getTodayISO } from "@/lib/format";
-import type { Booking, BookingStatus, EventTypeKey, HallCode } from "@/types";
+import { appendActivityLog, getCollections, stripMongoId } from "@/lib/db";
+import { isValidAddress, isValidPhone, normalizePhone } from "@/lib/validation";
 
-export async function GET(request: Request) {
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
   const auth = await requireAuth();
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const { searchParams } = new URL(request.url);
-  const search = (searchParams.get("search") || "").trim().toLowerCase();
-  const eventType = searchParams.get("eventType") || "";
-  const hall = searchParams.get("hall") || "";
-  const eventDate = searchParams.get("eventDate") || "";
-  const paymentStatus = searchParams.get("paymentStatus") || "";
-  const bookingStatus = searchParams.get("bookingStatus") || "";
-
-  const db = readDb();
-  let bookings = [...db.bookings];
-
-  if (search) {
-    bookings = bookings.filter(
-      (b) =>
-        b.id.toLowerCase().includes(search) ||
-        b.customerName.toLowerCase().includes(search) ||
-        b.eventName.toLowerCase().includes(search) ||
-        b.contactInfo.toLowerCase().includes(search)
-    );
+  const { id } = await context.params;
+  const cols = await getCollections();
+  const customer = await cols.customers.findOne({ id });
+  if (!customer) {
+    return NextResponse.json({ error: "Customer not found." }, { status: 404 });
   }
-  if (eventType) bookings = bookings.filter((b) => b.eventType === eventType);
-  if (hall) bookings = bookings.filter((b) => b.hall === hall);
-  if (eventDate) bookings = bookings.filter((b) => b.eventDate === eventDate);
-  if (paymentStatus)
-    bookings = bookings.filter((b) => b.paymentStatus === paymentStatus);
-  if (bookingStatus)
-    bookings = bookings.filter((b) => b.bookingStatus === bookingStatus);
 
-  bookings.sort((a, b) => b.eventDate.localeCompare(a.eventDate));
+  const [bookings, payments] = await Promise.all([
+    cols.bookings.find({ customerId: id }).toArray(),
+    cols.payments.find({ customerId: id }).toArray(),
+  ]);
 
   return NextResponse.json({
-    bookings,
-    eventConfigs: db.eventConfigs,
+    customer: stripMongoId(customer),
+    bookings: bookings.map(stripMongoId),
+    payments: payments.map(stripMongoId),
   });
 }
 
-export async function POST(request: Request) {
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
   const auth = await requireAuth(["super_admin", "admin_owner"]);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
+    const { id } = await context.params;
     const body = (await request.json()) as {
-      customerId?: string;
-      newCustomer?: {
-        fullName: string;
-        address: string;
-        phone1: string;
-        phone2?: string;
-      };
-      eventName?: string;
-      eventType: EventTypeKey;
-      hall: HallCode;
-      eventDate: string;
-      eventTime: string;
-      guestCount: number;
-      contactInfo: string;
-      specialRequirements?: string;
-      eventDetails: Record<string, string>;
-      totalAmount: number;
-      bookingStatus?: BookingStatus;
+      fullName?: string;
+      address?: string;
+      phone1?: string;
+      phone2?: string;
     };
 
-    if (
-      !body.eventType ||
-      !body.hall ||
-      !body.eventDate ||
-      !body.eventTime ||
-      !body.contactInfo
-    ) {
-      return NextResponse.json(
-        { error: "தயவுசெய்து அனைத்து கட்டாய விவரங்களையும் பூர்த்தி செய்யவும்." },
-        { status: 400 }
-      );
+    const cols = await getCollections();
+    const customer = await cols.customers.findOne({ id });
+    if (!customer) {
+      return NextResponse.json({ error: "Customer not found." }, { status: 404 });
     }
 
-    if (body.hall !== "NK1" && body.hall !== "NK2") {
-      return NextResponse.json({ error: "Invalid hall." }, { status: 400 });
-    }
+    const updates: Record<string, string> = {};
 
-    const totalAmount = Number(body.totalAmount);
-    if (Number.isNaN(totalAmount) || totalAmount <= 0) {
-      return NextResponse.json(
-        { error: "சரியான மொத்த முன்பதிவு தொகையை உள்ளிடவும்." },
-        { status: 400 }
-      );
-    }
-
-    const db = readDb();
-
-    // Backend availability verification before saving
-    const availability = checkHallAvailability(db, body.hall, body.eventDate);
-    if (!availability.available) {
-      return NextResponse.json(
-        {
-          error: `${body.hall} மண்டபம் ${body.eventDate} அன்று ஏற்கனவே முன்பதிவு செய்யப்பட்டுள்ளது (${availability.status}). வேறு திகதி அல்லது மண்டபத்தைத் தேர்ந்தெடுக்கவும்.`,
-        },
-        { status: 409 }
-      );
-    }
-
-    // Link existing customer or create new customer
-    let customerId = body.customerId;
-    let customerName = "";
-
-    if (customerId) {
-      const existing = db.customers.find((c) => c.id === customerId);
-      if (!existing) {
+    if (body.phone1) {
+      if (!isValidPhone(body.phone1)) {
         return NextResponse.json(
-          { error: "Selected customer not found." },
-          { status: 404 }
+          { error: "Primary phone number must be a valid Sri Lankan number." },
+          { status: 400 }
         );
       }
-      customerName = existing.fullName;
-    } else if (body.newCustomer?.fullName && body.newCustomer?.phone1) {
-      // Prevent duplicate customer by phone1
-      const normalizedPhone = body.newCustomer.phone1.replace(/\s+/g, "");
-      const existingByPhone = db.customers.find(
-        (c) => c.phone1.replace(/\s+/g, "") === normalizedPhone
+      const others = await cols.customers
+        .find({ id: { $ne: id } })
+        .toArray();
+      const normalized = normalizePhone(body.phone1);
+      const duplicate = others.find(
+        (c) => normalizePhone(c.phone1) === normalized
       );
-      if (existingByPhone) {
-        customerId = existingByPhone.id;
-        customerName = existingByPhone.fullName;
-      } else {
-        const newCustId = nextSequentialId(
-          "CUS-1",
-          db.customers.map((c) => c.id)
+      if (duplicate) {
+        return NextResponse.json(
+          {
+            error: `Phone number ${body.phone1} is already linked to ${duplicate.fullName}.`,
+          },
+          { status: 409 }
         );
-        const createdCustomer = {
-          id: newCustId,
-          fullName: body.newCustomer.fullName.trim(),
-          address: body.newCustomer.address?.trim() || "-",
-          phone1: body.newCustomer.phone1.trim(),
-          phone2: body.newCustomer.phone2?.trim() || "",
-          createdAt: getTodayISO(),
-        };
-        db.customers.unshift(createdCustomer);
-        customerId = createdCustomer.id;
-        customerName = createdCustomer.fullName;
       }
-    } else {
+      updates.phone1 = body.phone1.trim();
+    }
+
+    if (body.phone2 && !isValidPhone(body.phone2)) {
       return NextResponse.json(
-        { error: "வாடிக்கையாளர் விவரங்களைத் தேர்ந்தெடுக்கவும் அல்லது உள்ளிடவும்." },
+        { error: "Secondary phone number must be a valid Sri Lankan number." },
         { status: 400 }
       );
     }
 
-    const nowIso = new Date().toISOString();
-    const bookingId = nextSequentialId(
-      "BKG",
-      db.bookings.map((b) => b.id)
-    );
+    if (body.address !== undefined) {
+      if (!isValidAddress(body.address)) {
+        return NextResponse.json(
+          { error: "Please enter a complete address (at least 5 characters)." },
+          { status: 400 }
+        );
+      }
+      updates.address = body.address.trim();
+    }
 
-    const derivedEventName =
-      body.eventName?.trim() ||
-      (body.eventDetails?.brideName && body.eventDetails?.groomName
-        ? `${body.eventDetails.brideName} & ${body.eventDetails.groomName}`
-        : body.eventDetails?.birthdayPersonName
-          ? `${body.eventDetails.birthdayPersonName} பிறந்தநாள் விழா`
-          : body.eventDetails?.functionPersonName
-            ? `${body.eventDetails.functionPersonName} பூப்புனித நீராட்டு விழா`
-            : body.eventDetails?.customEventTitle ||
-              body.eventDetails?.specialEventTitle ||
-              `${customerName} - ${body.eventType}`);
+    if (body.phone2 !== undefined) updates.phone2 = body.phone2.trim();
 
-    const newBooking: Booking = {
-      id: bookingId,
-      customerId,
-      customerName,
-      eventName: derivedEventName,
-      eventType: body.eventType,
-      hall: body.hall,
-      bookingDate: getTodayISO(),
-      eventDate: body.eventDate,
-      eventTime: body.eventTime,
-      guestCount: Number(body.guestCount) || 100,
-      contactInfo: body.contactInfo.trim(),
-      specialRequirements: body.specialRequirements?.trim() || "",
-      eventDetails: body.eventDetails || {},
-      totalAmount,
-      totalPaid: 0,
-      remainingBalance: totalAmount,
-      paymentStatus: calculatePaymentStatus(totalAmount, 0),
-      bookingStatus: body.bookingStatus || "Pending",
-      createdBy: auth.user.name,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
+    if (body.fullName !== undefined) {
+      updates.fullName = body.fullName.trim();
+      await Promise.all([
+        cols.bookings.updateMany(
+          { customerId: id },
+          { $set: { customerName: updates.fullName } }
+        ),
+        cols.payments.updateMany(
+          { customerId: id },
+          { $set: { customerName: updates.fullName } }
+        ),
+      ]);
+    }
 
-    db.bookings.unshift(newBooking);
-    appendActivityLog(
-      db,
+    await cols.customers.updateOne({ id }, { $set: updates });
+    const updated = await cols.customers.findOne({ id });
+
+    await appendActivityLog(
       auth.user,
-      "Bookings",
-      "BOOKING_CREATED",
-      `Created booking ${newBooking.id} (${newBooking.eventType}) for ${newBooking.hall} on ${newBooking.eventDate}`,
-      newBooking.id
+      "Customers",
+      "CUSTOMER_UPDATED",
+      `Updated customer ${updated?.fullName ?? id} (${id})`,
+      id
     );
-    writeDb(db);
 
-    return NextResponse.json({ booking: newBooking }, { status: 201 });
+    return NextResponse.json({
+      customer: updated ? stripMongoId(updated) : null,
+    });
   } catch {
     return NextResponse.json(
-      { error: "Failed to create booking." },
+      { error: "Failed to update customer." },
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAuth(["super_admin", "admin_owner"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { id } = await context.params;
+  const cols = await getCollections();
+  const existing = await cols.customers.findOne({ id });
+  if (!existing) {
+    return NextResponse.json({ error: "Customer not found." }, { status: 404 });
+  }
+
+  const activeBooking = await cols.bookings.findOne({
+    customerId: id,
+    bookingStatus: { $ne: "Cancelled" },
+  });
+  if (activeBooking) {
+    return NextResponse.json(
+      {
+        error:
+          "Cannot delete a customer with active bookings. Cancel or reassign their bookings first.",
+      },
+      { status: 409 }
+    );
+  }
+
+  await cols.customers.deleteOne({ id });
+  await appendActivityLog(
+    auth.user,
+    "Customers",
+    "CUSTOMER_DELETED",
+    `Deleted customer ${existing.fullName} (${existing.id})`,
+    existing.id
+  );
+
+  return NextResponse.json({ success: true });
 }

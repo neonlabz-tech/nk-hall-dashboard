@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { appendActivityLog, nextSequentialId, readDb, writeDb } from "@/lib/db";
+import {
+  appendActivityLog,
+  getCollections,
+  nextSequentialId,
+  stripMongoId,
+} from "@/lib/db";
 import { getTodayISO } from "@/lib/format";
 import { isValidAddress, isValidPhone, normalizePhone } from "@/lib/validation";
 import type { Customer } from "@/types";
@@ -15,8 +20,16 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") || "").trim().toLowerCase();
   const phone = (searchParams.get("phone") || "").replace(/\s+/g, "");
 
-  const db = readDb();
-  let customers = [...db.customers];
+  const cols = await getCollections();
+  const [rawCustomers, rawBookings, rawPayments] = await Promise.all([
+    cols.customers.find({}).sort({ createdAt: -1 }).toArray(),
+    cols.bookings.find({}, { projection: { customerId: 1 } }).toArray(),
+    cols.payments
+      .find({}, { projection: { customerId: 1, paymentAmount: 1 } })
+      .toArray(),
+  ]);
+
+  let customers = rawCustomers.map(stripMongoId);
 
   if (phone) {
     const normalizedQuery = normalizePhone(phone);
@@ -37,12 +50,15 @@ export async function GET(request: Request) {
   }
 
   const enriched = customers.map((c) => {
-    const bookings = db.bookings.filter((b) => b.customerId === c.id);
-    const payments = db.payments.filter((p) => p.customerId === c.id);
-    const totalPaid = payments.reduce((sum, p) => sum + p.paymentAmount, 0);
+    const bookingCount = rawBookings.filter(
+      (b) => b.customerId === c.id
+    ).length;
+    const totalPaid = rawPayments
+      .filter((p) => p.customerId === c.id)
+      .reduce((sum, p) => sum + p.paymentAmount, 0);
     return {
       ...c,
-      bookingCount: bookings.length,
+      bookingCount,
       totalPaid,
     };
   });
@@ -78,14 +94,14 @@ export async function POST(request: Request) {
 
     if (!isValidPhone(phone1)) {
       return NextResponse.json(
-        { error: "Primary phone number must contain 9 to 15 valid digits." },
+        { error: "Primary phone number must be a valid Sri Lankan number." },
         { status: 400 }
       );
     }
 
     if (phone2 && !isValidPhone(phone2)) {
       return NextResponse.json(
-        { error: "Secondary phone number must contain 9 to 15 valid digits." },
+        { error: "Secondary phone number must be a valid Sri Lankan number." },
         { status: 400 }
       );
     }
@@ -97,16 +113,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const cols = await getCollections();
+    const existingCustomers = await cols.customers.find({}).toArray();
     const normalizedPhone = normalizePhone(phone1);
-    const duplicate = db.customers.find(
+    const duplicate = existingCustomers.find(
       (c) => normalizePhone(c.phone1) === normalizedPhone
     );
     if (duplicate) {
       return NextResponse.json(
         {
           error: `A customer with phone number ${phone1} already exists (${duplicate.fullName} - ${duplicate.id}).`,
-          existingCustomer: duplicate,
+          existingCustomer: stripMongoId(duplicate),
         },
         { status: 409 }
       );
@@ -115,7 +132,7 @@ export async function POST(request: Request) {
     const newCustomer: Customer = {
       id: nextSequentialId(
         "CUS-1",
-        db.customers.map((c) => c.id)
+        existingCustomers.map((c) => c.id)
       ),
       fullName,
       address,
@@ -124,16 +141,14 @@ export async function POST(request: Request) {
       createdAt: getTodayISO(),
     };
 
-    db.customers.unshift(newCustomer);
-    appendActivityLog(
-      db,
+    await cols.customers.insertOne(newCustomer);
+    await appendActivityLog(
       auth.user,
       "Customers",
       "CUSTOMER_CREATED",
       `Added customer ${newCustomer.fullName} (${newCustomer.id})`,
       newCustomer.id
     );
-    writeDb(db);
 
     return NextResponse.json({ customer: newCustomer }, { status: 201 });
   } catch {

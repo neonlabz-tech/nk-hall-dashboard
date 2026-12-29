@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { checkHallAvailability, readDb } from "@/lib/db";
+import { checkHallAvailability, getCollections, stripMongoId } from "@/lib/db";
 import type { HallCode } from "@/types";
 
 export async function GET(request: Request) {
@@ -14,23 +14,26 @@ export async function GET(request: Request) {
   const date = searchParams.get("date");
   const excludeBookingId = searchParams.get("excludeBookingId") || undefined;
 
-  const db = readDb();
-
   if (hall && date) {
     if (hall !== "NK1" && hall !== "NK2") {
-      return NextResponse.json({ error: "Invalid hall selection." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid hall selection." },
+        { status: 400 }
+      );
     }
-    const result = checkHallAvailability(db, hall, date, excludeBookingId);
+    const result = await checkHallAvailability(hall, date, excludeBookingId);
     return NextResponse.json(result);
   }
 
-  // Return calendar map for both NK1 and NK2 (non-cancelled bookings)
-  const activeBookings = db.bookings.filter((b) => b.bookingStatus !== "Cancelled");
-  const nk1 = activeBookings.filter((b) => b.hall === "NK1");
-  const nk2 = activeBookings.filter((b) => b.hall === "NK2");
+  const cols = await getCollections();
+  const activeBookings = (
+    await cols.bookings
+      .find({ bookingStatus: { $ne: "Cancelled" } })
+      .toArray()
+  ).map(stripMongoId);
 
   return NextResponse.json({
-    NK1: nk1,
-    NK2: nk2,
+    NK1: activeBookings.filter((b) => b.hall === "NK1"),
+    NK2: activeBookings.filter((b) => b.hall === "NK2"),
   });
 }

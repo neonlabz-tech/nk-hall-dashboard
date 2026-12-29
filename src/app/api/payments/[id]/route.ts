@@ -1,122 +1,145 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { appendActivityLog, nextSequentialId, readDb, writeDb } from "@/lib/db";
-import { getTodayISO } from "@/lib/format";
-import type { Customer } from "@/types";
+import {
+  appendActivityLog,
+  getCollections,
+  recalculateBookingPayments,
+  stripMongoId,
+} from "@/lib/db";
+import type { PaymentMethod, PaymentType } from "@/types";
 
-export async function GET(request: Request) {
-  const auth = await requireAuth();
-  if ("error" in auth) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
-  }
-
-  const { searchParams } = new URL(request.url);
-  const search = (searchParams.get("search") || "").trim().toLowerCase();
-  const phone = (searchParams.get("phone") || "").replace(/\s+/g, "");
-
-  const db = readDb();
-  let customers = [...db.customers];
-
-  if (phone) {
-    customers = customers.filter(
-      (c) =>
-        c.phone1.replace(/\s+/g, "").includes(phone) ||
-        (c.phone2 && c.phone2.replace(/\s+/g, "").includes(phone))
-    );
-  } else if (search) {
-    customers = customers.filter(
-      (c) =>
-        c.id.toLowerCase().includes(search) ||
-        c.fullName.toLowerCase().includes(search) ||
-        c.address.toLowerCase().includes(search) ||
-        c.phone1.toLowerCase().includes(search) ||
-        (c.phone2 && c.phone2.toLowerCase().includes(search))
-    );
-  }
-
-  const enriched = customers.map((c) => {
-    const bookings = db.bookings.filter((b) => b.customerId === c.id);
-    const payments = db.payments.filter((p) => p.customerId === c.id);
-    const totalPaid = payments.reduce((sum, p) => sum + p.paymentAmount, 0);
-    return {
-      ...c,
-      bookingCount: bookings.length,
-      totalPaid,
-    };
-  });
-
-  return NextResponse.json({ customers: enriched });
-}
-
-export async function POST(request: Request) {
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
   const auth = await requireAuth(["super_admin", "admin_owner"]);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {
+    const { id } = await context.params;
     const body = (await request.json()) as {
-      fullName?: string;
-      address?: string;
-      phone1?: string;
-      phone2?: string;
+      paymentAmount?: number;
+      paymentType?: PaymentType;
+      paymentMethod?: PaymentMethod;
+      paymentDate?: string;
+      notes?: string;
+      authorizedAdjustment?: boolean;
     };
 
-    const fullName = body.fullName?.trim();
-    const address = body.address?.trim();
-    const phone1 = body.phone1?.trim();
-    const phone2 = body.phone2?.trim() || "";
-
-    if (!fullName || !address || !phone1) {
+    const cols = await getCollections();
+    const payment = await cols.payments.findOne({ id });
+    if (!payment) {
       return NextResponse.json(
-        { error: "Full name, address, and primary phone number are required." },
-        { status: 400 }
+        { error: "Payment record not found." },
+        { status: 404 }
       );
     }
 
-    const db = readDb();
-    const normalizedPhone = phone1.replace(/\s+/g, "");
-    const duplicate = db.customers.find(
-      (c) => c.phone1.replace(/\s+/g, "") === normalizedPhone
-    );
-    if (duplicate) {
+    const booking = await cols.bookings.findOne({ id: payment.bookingId });
+    if (!booking) {
       return NextResponse.json(
-        {
-          error: `A customer with phone number ${phone1} already exists (${duplicate.fullName} - ${duplicate.id}).`,
-          existingCustomer: duplicate,
-        },
-        { status: 409 }
+        { error: "Linked booking not found." },
+        { status: 404 }
       );
     }
 
-    const newCustomer: Customer = {
-      id: nextSequentialId(
-        "CUS-1",
-        db.customers.map((c) => c.id)
-      ),
-      fullName,
-      address,
-      phone1,
-      phone2,
-      createdAt: getTodayISO(),
+    const updates: Record<string, unknown> = {
+      updatedAt: new Date().toISOString(),
     };
 
-    db.customers.unshift(newCustomer);
-    appendActivityLog(
-      db,
+    if (body.paymentAmount !== undefined) {
+      const nextAmount = Number(body.paymentAmount);
+      if (Number.isNaN(nextAmount) || nextAmount <= 0) {
+        return NextResponse.json(
+          { error: "Payment amount must be greater than 0." },
+          { status: 400 }
+        );
+      }
+
+      const otherPayments = await cols.payments
+        .find({ bookingId: booking.id, id: { $ne: payment.id } })
+        .toArray();
+      const otherPaid = otherPayments.reduce(
+        (sum, p) => sum + p.paymentAmount,
+        0
+      );
+      const maxAllowed = Math.max(0, booking.totalAmount - otherPaid);
+      const canAdjust =
+        body.authorizedAdjustment && auth.user.role === "super_admin";
+
+      if (nextAmount > maxAllowed && !canAdjust) {
+        return NextResponse.json(
+          {
+            error: `Updated amount exceeds remaining balance (LKR ${maxAllowed.toLocaleString()}).`,
+          },
+          { status: 400 }
+        );
+      }
+
+      updates.paymentAmount = nextAmount;
+      updates.authorizedAdjustment = Boolean(canAdjust);
+    }
+
+    if (body.paymentType) updates.paymentType = body.paymentType;
+    if (body.paymentMethod) updates.paymentMethod = body.paymentMethod;
+    if (body.paymentDate) updates.paymentDate = body.paymentDate;
+    if (body.notes !== undefined) updates.notes = body.notes.trim();
+
+    await cols.payments.updateOne({ id }, { $set: updates });
+    const updatedPayment = await cols.payments.findOne({ id });
+    const updatedBooking = await recalculateBookingPayments(booking.id);
+
+    await appendActivityLog(
       auth.user,
-      "Customers",
-      "CUSTOMER_CREATED",
-      `Added customer ${newCustomer.fullName} (${newCustomer.id})`,
-      newCustomer.id
+      "Payments",
+      "PAYMENT_UPDATED",
+      `Updated payment ${id} to LKR ${(updatedPayment?.paymentAmount ?? 0).toLocaleString()} for ${booking.id}`,
+      id
     );
-    writeDb(db);
 
-    return NextResponse.json({ customer: newCustomer }, { status: 201 });
+    return NextResponse.json({
+      payment: updatedPayment ? stripMongoId(updatedPayment) : null,
+      booking: updatedBooking,
+    });
   } catch {
     return NextResponse.json(
-      { error: "Failed to create customer." },
+      { error: "Failed to update payment." },
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAuth(["super_admin", "admin_owner"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { id } = await context.params;
+  const cols = await getCollections();
+  const removed = await cols.payments.findOne({ id });
+  if (!removed) {
+    return NextResponse.json(
+      { error: "Payment record not found." },
+      { status: 404 }
+    );
+  }
+
+  await cols.payments.deleteOne({ id });
+  const updatedBooking = await recalculateBookingPayments(removed.bookingId);
+
+  await appendActivityLog(
+    auth.user,
+    "Payments",
+    "PAYMENT_DELETED",
+    `Deleted payment ${removed.id} (LKR ${removed.paymentAmount.toLocaleString()}) from ${removed.bookingId}`,
+    removed.id
+  );
+
+  return NextResponse.json({ success: true, booking: updatedBooking });
 }

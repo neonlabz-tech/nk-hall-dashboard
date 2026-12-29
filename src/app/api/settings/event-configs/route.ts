@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { appendActivityLog, readDb, writeDb } from "@/lib/db";
+import { appendActivityLog, getCollections, stripMongoId } from "@/lib/db";
 import type { EventCategoryConfig } from "@/types";
 
 export async function GET() {
@@ -9,8 +9,9 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = readDb();
-  return NextResponse.json({ eventConfigs: db.eventConfigs });
+  const cols = await getCollections();
+  const configs = await cols.eventConfigs.find({}).toArray();
+  return NextResponse.json({ eventConfigs: configs.map(stripMongoId) });
 }
 
 export async function PATCH(request: Request) {
@@ -28,27 +29,27 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const db = readDb();
-    const idx = db.eventConfigs.findIndex((c) => c.id === body.config!.id);
-    if (idx === -1) {
+    const cols = await getCollections();
+    const existing = await cols.eventConfigs.findOne({ id: body.config.id });
+    if (!existing) {
       return NextResponse.json(
         { error: "Event category not found." },
         { status: 404 }
       );
     }
 
-    db.eventConfigs[idx] = body.config;
-    appendActivityLog(
-      db,
+    const cleanConfig = stripMongoId(body.config);
+    await cols.eventConfigs.replaceOne({ id: cleanConfig.id }, cleanConfig);
+
+    await appendActivityLog(
       auth.user,
       "Settings",
       "EVENT_CONFIG_UPDATED",
-      `Updated Tamil form configuration for ${body.config.eventType}`,
-      body.config.id
+      `Updated Tamil form configuration for ${cleanConfig.eventType}`,
+      cleanConfig.id
     );
-    writeDb(db);
 
-    return NextResponse.json({ eventConfig: db.eventConfigs[idx] });
+    return NextResponse.json({ eventConfig: cleanConfig });
   } catch {
     return NextResponse.json(
       { error: "Failed to update event configuration." },

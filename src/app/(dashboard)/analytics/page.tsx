@@ -11,6 +11,6 @@ export default async function AnalyticsPage() {
     redirect(getFirstAllowedHref(user.allowedPages));
   }
 
-  const initialData = buildAnalyticsData(user.role, "this_year");
+  const initialData = await buildAnalyticsData(user.role, "this_year");
   return <AnalyticsView user={user} initialData={initialData} />;
 }

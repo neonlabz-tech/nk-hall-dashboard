@@ -13,6 +13,6 @@ export async function GET(request: Request) {
   const start = searchParams.get("start") || undefined;
   const end = searchParams.get("end") || undefined;
 
-  const payload = buildAnalyticsData(auth.user.role, range, start, end);
+  const payload = await buildAnalyticsData(auth.user.role, range, start, end);
   return NextResponse.json(payload);
 }

@@ -1,4 +1,4 @@
-import { readDb } from "@/lib/db";
+import { getCollections, stripMongoId } from "@/lib/db";
 import type { UserRole } from "@/types";
 
 export function resolveAnalyticsDateBounds(
@@ -35,23 +35,27 @@ export function resolveAnalyticsDateBounds(
   };
 }
 
-export function buildAnalyticsData(
+export async function buildAnalyticsData(
   role: UserRole,
   range = "this_year",
   start?: string,
   end?: string
 ) {
   const bounds = resolveAnalyticsDateBounds(range, start, end);
-  const db = readDb();
+  const cols = await getCollections();
 
-  const filteredBookings = db.bookings.filter(
-    (b) => b.eventDate >= bounds.from && b.eventDate <= bounds.to
-  );
+  const [rawBookings, rawPayments] = await Promise.all([
+    cols.bookings
+      .find({ eventDate: { $gte: bounds.from, $lte: bounds.to } })
+      .toArray(),
+    cols.payments
+      .find({ paymentDate: { $gte: bounds.from, $lte: bounds.to } })
+      .toArray(),
+  ]);
 
+  const filteredBookings = rawBookings.map(stripMongoId);
   // Financial analytics strictly use actual recorded payments
-  const filteredPayments = db.payments.filter(
-    (p) => p.paymentDate >= bounds.from && p.paymentDate <= bounds.to
-  );
+  const filteredPayments = rawPayments.map(stripMongoId);
 
   const activeBookings = filteredBookings.filter(
     (b) => b.bookingStatus !== "Cancelled"
