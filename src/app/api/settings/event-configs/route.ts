@@ -9,7 +9,7 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ eventConfigs: db.eventConfigs });
 }
 
@@ -28,7 +28,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const idx = db.eventConfigs.findIndex((c) => c.id === body.config!.id);
     if (idx === -1) {
       return NextResponse.json(
@@ -46,7 +46,7 @@ export async function PATCH(request: Request) {
       `Updated Tamil form configuration for ${body.config.eventType}`,
       body.config.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     return NextResponse.json({ eventConfig: db.eventConfigs[idx] });
   } catch {

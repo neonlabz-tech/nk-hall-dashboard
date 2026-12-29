@@ -8,6 +8,6 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ logs: db.activityLogs });
 }

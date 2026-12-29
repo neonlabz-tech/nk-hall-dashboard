@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") || "").trim().toLowerCase();
   const phone = (searchParams.get("phone") || "").replace(/\s+/g, "");
 
-  const db = readDb();
+  const db = await readDb();
   let customers = [...db.customers];
 
   if (phone) {
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const normalizedPhone = phone1.replace(/\s+/g, "");
     const duplicate = db.customers.find(
       (c) => c.phone1.replace(/\s+/g, "") === normalizedPhone
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
       `Added customer ${newCustomer.fullName} (${newCustomer.id})`,
       newCustomer.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     return NextResponse.json({ customer: newCustomer }, { status: 201 });
   } catch {

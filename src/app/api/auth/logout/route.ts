@@ -5,7 +5,7 @@ import { appendActivityLog, readDb, writeDb } from "@/lib/db";
 export async function POST() {
   const user = await getSessionUser();
   if (user) {
-    const db = readDb();
+    const db = await readDb();
     appendActivityLog(
       db,
       user,
@@ -14,7 +14,7 @@ export async function POST() {
       `${user.name} signed out`,
       user.id
     );
-    writeDb(db);
+    await writeDb(db);
   }
 
   const response = NextResponse.json({ success: true });

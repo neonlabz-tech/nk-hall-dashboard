@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const user = db.users.find(
       (u) =>
         u.email.toLowerCase() === identifier ||
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       `${user.name} (${user.role}) signed in to the dashboard`,
       user.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     const token = signSessionToken(sessionUser);
     const defaultHref = getFirstAllowedHref(allowedPages);

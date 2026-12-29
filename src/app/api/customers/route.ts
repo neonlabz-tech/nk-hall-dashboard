@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") || "").trim().toLowerCase();
   const phone = (searchParams.get("phone") || "").replace(/\s+/g, "");
 
-  const db = readDb();
+  const db = await readDb();
   let customers = [...db.customers];
 
   if (phone) {
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const normalizedPhone = normalizePhone(phone1);
     const duplicate = db.customers.find(
       (c) => normalizePhone(c.phone1) === normalizedPhone
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       `Added customer ${newCustomer.fullName} (${newCustomer.id})`,
       newCustomer.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     return NextResponse.json({ customer: newCustomer }, { status: 201 });
   } catch {

@@ -19,7 +19,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const db = readDb();
+  const db = await readDb();
   const booking = db.bookings.find((b) => b.id === id);
   if (!booking) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -56,7 +56,7 @@ export async function PATCH(
       bookingStatus?: BookingStatus;
     };
 
-    const db = readDb();
+    const db = await readDb();
     const booking = db.bookings.find((b) => b.id === id);
     if (!booking) {
       return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -111,7 +111,7 @@ export async function PATCH(
       `Updated booking ${booking.id} (Status: ${booking.bookingStatus}, Hall: ${booking.hall}, Date: ${booking.eventDate})`,
       booking.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     return NextResponse.json({ booking });
   } catch {
@@ -132,7 +132,7 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const db = readDb();
+  const db = await readDb();
   const idx = db.bookings.findIndex((b) => b.id === id);
   if (idx === -1) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -149,7 +149,7 @@ export async function DELETE(
     `Deleted booking ${removed.id} (${removed.customerName})`,
     removed.id
   );
-  writeDb(db);
+  await writeDb(db);
 
   return NextResponse.json({ success: true });
 }

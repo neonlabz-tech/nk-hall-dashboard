@@ -11,7 +11,7 @@ export default async function PaymentsPage() {
     redirect(getFirstAllowedHref(user.allowedPages));
   }
 
-  const db = readDb();
+  const db = await readDb();
   const bookingMap = new Map(db.bookings.map((b) => [b.id, b]));
   const initialPayments = db.payments
     .map((p) => {

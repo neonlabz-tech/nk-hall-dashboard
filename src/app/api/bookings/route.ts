@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const paymentStatus = searchParams.get("paymentStatus") || "";
   const bookingStatus = searchParams.get("bookingStatus") || "";
 
-  const db = readDb();
+  const db = await readDb();
   let bookings = [...db.bookings];
 
   if (search) {
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
 
     // Backend availability verification before saving
     const availability = checkHallAvailability(db, body.hall, body.eventDate);
@@ -249,7 +249,7 @@ export async function POST(request: Request) {
       `Created booking ${newBooking.id} (${newBooking.eventType}) for ${newBooking.hall} on ${newBooking.eventDate}`,
       newBooking.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     return NextResponse.json({ booking: newBooking }, { status: 201 });
   } catch {
