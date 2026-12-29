@@ -1,0 +1,531 @@
+"use client";
+
+import * as React from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Download, FileSpreadsheet, FileText, ShieldAlert } from "lucide-react";
+import type { ReportExportPayload } from "@/lib/export";
+import { formatCurrency } from "@/lib/format";
+import type { SessionUser } from "@/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { useToast } from "@/components/ui/toast";
+
+interface AnalyticsResponse {
+  role: SessionUser["role"];
+  dateRange: { from: string; to: string; label: string };
+  summary: {
+    totalBookings: number;
+    confirmedBookings: number;
+    pendingBookings: number;
+    holdBookings: number;
+    cancelledBookings: number;
+    paidBookings: number;
+    partialBookings: number;
+    unpaidBookings: number;
+    totalCollected: number;
+    outstandingBalance: number;
+  };
+  monthlyBookings: Array<{
+    month: string;
+    total: number;
+    confirmed: number;
+    pending: number;
+    cancelled: number;
+    nk1: number;
+    nk2: number;
+  }>;
+  monthlyRevenue: Array<{
+    month: string;
+    collected: number;
+    transactions: number;
+  }>;
+  paymentMethodBreakdown: Array<{ method: string; amount: number }>;
+  eventTypeDistribution: Array<{ eventType: string; count: number }>;
+  hallComparison: Array<{
+    hall: string;
+    bookings: number;
+    revenue: number;
+    utilization: number;
+  }>;
+  bookingsRows: ReportExportPayload["bookingsRows"];
+  paymentsRows: ReportExportPayload["paymentsRows"];
+}
+
+const PIE_COLORS = [
+  "#0F2942",
+  "#C8A24E",
+  "#2B6CB0",
+  "#0F766E",
+  "#7C3AED",
+  "#B45309",
+];
+
+export function AnalyticsView({
+  user,
+  initialData = null,
+}: {
+  user: SessionUser;
+  initialData?: AnalyticsResponse | null;
+}) {
+  const { showToast } = useToast();
+  const [range, setRange] = React.useState<
+    "today" | "this_month" | "last_month" | "this_year" | "custom"
+  >("this_year");
+  const [customStart, setCustomStart] = React.useState("");
+  const [customEnd, setCustomEnd] = React.useState("");
+  const [data, setData] = React.useState<AnalyticsResponse | null>(initialData);
+  const [loading, setLoading] = React.useState(!initialData);
+  const hasMountedRef = React.useRef(false);
+
+  const loadAnalytics = React.useCallback(async () => {
+    if (range === "custom" && (!customStart || !customEnd)) return;
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ range });
+      if (range === "custom") {
+        params.set("start", customStart);
+        params.set("end", customEnd);
+      }
+      const res = await fetch(`/api/analytics?${params.toString()}`);
+      if (!res.ok) return;
+      const json = (await res.json()) as AnalyticsResponse;
+      setData(json);
+    } finally {
+      setLoading(false);
+    }
+  }, [range, customStart, customEnd]);
+
+  React.useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      if (initialData) return;
+    }
+    loadAnalytics();
+  }, [loadAnalytics, initialData]);
+
+  function buildExportPayload(): ReportExportPayload | null {
+    if (!data) return null;
+    return {
+      title:
+        user.role === "super_admin"
+          ? "Complete Financial & Operational Report"
+          : "Operational & Payment Summary Report",
+      dateRangeLabel: data.dateRange.label,
+      generatedBy: `${user.name} (${user.role === "super_admin" ? "Super Admin" : "Admin Owner"})`,
+      summary: {
+        totalBookings: data.summary.totalBookings,
+        confirmedBookings: data.summary.confirmedBookings,
+        pendingBookings: data.summary.pendingBookings,
+        cancelledBookings: data.summary.cancelledBookings,
+        totalCollected: data.summary.totalCollected,
+        outstandingBalance: data.summary.outstandingBalance,
+      },
+      bookingsRows: data.bookingsRows,
+      paymentsRows: data.paymentsRows,
+    };
+  }
+
+  async function handleExportPDF() {
+    const payload = buildExportPayload();
+    if (!payload) return;
+    const { exportAnalyticsToPDF } = await import("@/lib/export");
+    exportAnalyticsToPDF(payload);
+    showToast("PDF report downloaded.", "success");
+  }
+
+  async function handleExportExcel() {
+    const payload = buildExportPayload();
+    if (!payload) return;
+    const { exportAnalyticsToExcel } = await import("@/lib/export");
+    exportAnalyticsToExcel(payload);
+    showToast("Excel report downloaded.", "success");
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Filter Bar & Report Exports */}
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "today", label: "Today" },
+                { id: "this_month", label: "This Month" },
+                { id: "last_month", label: "Last Month" },
+                { id: "this_year", label: "This Year" },
+                { id: "custom", label: "Custom Range" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRange(opt.id)}
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  range === opt.id
+                    ? "bg-[#0F2942] text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+
+            {range === "custom" && (
+              <div className="flex items-center gap-2 pl-2">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs"
+                />
+                <span className="text-xs text-slate-400">to</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportPDF}
+              disabled={!data}
+            >
+              <FileText className="h-4 w-4 text-rose-600" />
+              Export PDF
+            </Button>
+            <Button
+              variant="gold"
+              size="sm"
+              onClick={handleExportExcel}
+              disabled={!data}
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Export Excel
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {user.role === "admin_owner" && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-sky-600" />
+          <span>
+            Viewing Operational Analytics &amp; Permitted Payment Summaries. Full
+            system-wide audit controls are restricted to Super Admin.
+          </span>
+        </div>
+      )}
+
+      {/* Financial & Booking KPI Summary */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-slate-500">
+              Actual Payments Collected
+            </p>
+            <p className="mt-1 text-2xl font-bold text-emerald-700">
+              {loading || !data
+                ? "..."
+                : formatCurrency(data.summary.totalCollected)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Based strictly on recorded transactions
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-slate-500">
+              Outstanding Balances
+            </p>
+            <p className="mt-1 text-2xl font-bold text-amber-700">
+              {loading || !data
+                ? "..."
+                : formatCurrency(data.summary.outstandingBalance)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Paid: {data?.summary.paidBookings ?? 0} &bull; Partial:{" "}
+              {data?.summary.partialBookings ?? 0} &bull; Unpaid:{" "}
+              {data?.summary.unpaidBookings ?? 0}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-slate-500">
+              Total Bookings ({data?.dateRange.label ?? "..."})
+            </p>
+            <p className="mt-1 text-2xl font-bold text-[#0F2942]">
+              {loading || !data ? "..." : data.summary.totalBookings}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Confirmed: {data?.summary.confirmedBookings ?? 0} &bull; Pending:{" "}
+              {data?.summary.pendingBookings ?? 0}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs font-medium text-slate-500">
+              Cancelled Reservations
+            </p>
+            <p className="mt-1 text-2xl font-bold text-rose-700">
+              {loading || !data ? "..." : data.summary.cancelledBookings}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Hold reservations: {data?.summary.holdBookings ?? 0}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Charts Row 1: Monthly Booking Trends & Monthly Actual Collections */}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Monthly Booking Trends</CardTitle>
+            <CardDescription>
+              Confirmed, pending, and cancelled bookings by month
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={data?.monthlyBookings ?? []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Line
+                  type="monotone"
+                  dataKey="total"
+                  name="Total"
+                  stroke="#0F2942"
+                  strokeWidth={2.5}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="confirmed"
+                  name="Confirmed"
+                  stroke="#059669"
+                  strokeWidth={2}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="pending"
+                  name="Pending"
+                  stroke="#C8A24E"
+                  strokeWidth={2}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="cancelled"
+                  name="Cancelled"
+                  stroke="#e11d48"
+                  strokeWidth={1.8}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Monthly Payment Collections (Actual)</CardTitle>
+            <CardDescription>
+              Actual recorded payment collections in LKR
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data?.monthlyRevenue ?? []}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
+                />
+                <Tooltip
+                  formatter={(value) => formatCurrency(Number(value))}
+                />
+                <Bar
+                  dataKey="collected"
+                  name="Collected (LKR)"
+                  fill="#0F2942"
+                  radius={[6, 6, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Charts Row 2: Event Type Distribution & NK1 vs NK2 Hall Comparison */}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Event Type Distribution</CardTitle>
+            <CardDescription>
+              Breakdown across Tamil Wedding, Christian Wedding, Birthday, Puberty &amp; Other Events
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="h-80">
+            {!data || data.eventTypeDistribution.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-xs text-slate-500">
+                No event bookings in this period.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data.eventTypeDistribution}
+                    dataKey="count"
+                    nameKey="eventType"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={62}
+                    outerRadius={105}
+                    paddingAngle={3}
+                  >
+                    {data.eventTypeDistribution.map((entry, idx) => (
+                      <Cell
+                        key={entry.eventType}
+                        fill={PIE_COLORS[idx % PIE_COLORS.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Hall Performance - NK1 vs NK2</CardTitle>
+            <CardDescription>
+              Monthly comparative booking trends and revenue split
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              {(data?.hallComparison ?? []).map((h) => (
+                <div
+                  key={h.hall}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <Badge variant="gold">Hall {h.hall}</Badge>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {h.utilization}% util.
+                    </span>
+                  </div>
+                  <p className="mt-2 text-lg font-bold text-[#0F2942]">
+                    {h.bookings} Bookings
+                  </p>
+                  <p className="text-xs font-medium text-emerald-700">
+                    Collected: {formatCurrency(h.revenue)}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="h-52">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data?.monthlyBookings ?? []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar
+                    dataKey="nk1"
+                    name="Hall NK1"
+                    fill="#0F2942"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="nk2"
+                    name="Hall NK2"
+                    fill="#C8A24E"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Payment Method Breakdown Card */}
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>Payment Method Breakdown</CardTitle>
+            <CardDescription>
+              Actual recorded collections grouped by Cash, Card, and Bank Transfer
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
+            disabled={!data}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download Ledger
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(data?.paymentMethodBreakdown ?? []).map((item) => (
+              <div
+                key={item.method}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+              >
+                <p className="text-xs font-semibold text-slate-500">
+                  {item.method}
+                </p>
+                <p className="mt-1 text-xl font-bold text-[#0F2942]">
+                  {formatCurrency(item.amount)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

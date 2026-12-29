@@ -1,0 +1,471 @@
+"use client";
+
+import * as React from "react";
+import {
+  Ban,
+  Edit3,
+  Eye,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { EVENT_TYPES } from "@/config/event-forms";
+import { formatCurrency, formatDate } from "@/lib/format";
+import type {
+  Booking,
+  BookingStatus,
+  EventCategoryConfig,
+  UserRole,
+} from "@/types";
+import {
+  Badge,
+  getBookingStatusVariant,
+  getPaymentStatusVariant,
+} from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
+import { BookingDetailsModal } from "@/components/bookings/booking-details-modal";
+import { TamilBookingFormModal } from "@/components/bookings/tamil-booking-form-modal";
+
+export function BookingsView({ userRole }: { userRole: UserRole }) {
+  const { showToast } = useToast();
+  const [bookings, setBookings] = React.useState<Booking[]>([]);
+  const [eventConfigs, setEventConfigs] = React.useState<EventCategoryConfig[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  // Filters
+  const [search, setSearch] = React.useState("");
+  const [eventType, setEventType] = React.useState("");
+  const [hall, setHall] = React.useState("");
+  const [eventDate, setEventDate] = React.useState("");
+  const [paymentStatus, setPaymentStatus] = React.useState("");
+  const [bookingStatus, setBookingStatus] = React.useState("");
+
+  // Modals & confirmations
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editingBooking, setEditingBooking] = React.useState<Booking | null>(
+    null
+  );
+  const [detailsId, setDetailsId] = React.useState<string | null>(null);
+  const [statusConfirm, setStatusConfirm] = React.useState<{
+    booking: Booking;
+    nextStatus: BookingStatus;
+  } | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<Booking | null>(null);
+  const [actionLoading, setActionLoading] = React.useState(false);
+
+  const loadBookings = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (eventType) params.set("eventType", eventType);
+      if (hall) params.set("hall", hall);
+      if (eventDate) params.set("eventDate", eventDate);
+      if (paymentStatus) params.set("paymentStatus", paymentStatus);
+      if (bookingStatus) params.set("bookingStatus", bookingStatus);
+
+      const res = await fetch(`/api/bookings?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        bookings: Booking[];
+        eventConfigs: EventCategoryConfig[];
+      };
+      setBookings(data.bookings);
+      setEventConfigs(data.eventConfigs);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, eventType, hall, eventDate, paymentStatus, bookingStatus]);
+
+  React.useEffect(() => {
+    const t = setTimeout(loadBookings, 150);
+    return () => clearTimeout(t);
+  }, [loadBookings]);
+
+  function resetFilters() {
+    setSearch("");
+    setEventType("");
+    setHall("");
+    setEventDate("");
+    setPaymentStatus("");
+    setBookingStatus("");
+  }
+
+  async function confirmStatusUpdate() {
+    if (!statusConfirm) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/bookings/${statusConfirm.booking.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingStatus: statusConfirm.nextStatus }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showToast(data.error || "Failed to update booking status.", "error");
+        return;
+      }
+      showToast(
+        `Booking ${statusConfirm.booking.id} marked as ${statusConfirm.nextStatus}.`,
+        "success"
+      );
+      setStatusConfirm(null);
+      loadBookings();
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function confirmDeleteBooking() {
+    if (!deleteTarget) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/bookings/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showToast(data.error || "Failed to delete booking.", "error");
+        return;
+      }
+      showToast(`Booking ${deleteTarget.id} deleted permanently.`, "success");
+      setDeleteTarget(null);
+      loadBookings();
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Top Action Bar & Filters */}
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by Booking ID, Customer Name, Event Name, or Phone..."
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="md" onClick={resetFilters}>
+                <RotateCcw className="h-4 w-4" />
+                Reset
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setEditingBooking(null);
+                  setFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                Create New Booking
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <select
+              value={eventType}
+              onChange={(e) => setEventType(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+            >
+              <option value="">All Event Types</option>
+              {EVENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={hall}
+              onChange={(e) => setHall(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+            >
+              <option value="">All Halls (NK1 &amp; NK2)</option>
+              <option value="NK1">Hall NK1</option>
+              <option value="NK2">Hall NK2</option>
+            </select>
+
+            <input
+              type="date"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+            />
+
+            <select
+              value={paymentStatus}
+              onChange={(e) => setPaymentStatus(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+            >
+              <option value="">All Payment Statuses</option>
+              <option value="Paid">Paid</option>
+              <option value="Partial">Partial</option>
+              <option value="Unpaid">Unpaid</option>
+            </select>
+
+            <select
+              value={bookingStatus}
+              onChange={(e) => setBookingStatus(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+            >
+              <option value="">All Booking Statuses</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Pending">Pending</option>
+              <option value="Hold">Hold</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Bookings Table */}
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full table-fixed text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
+                  <th className="w-[12%] px-3 py-3">Booking</th>
+                  <th className="w-[21%] px-3 py-3">Customer &amp; Event</th>
+                  <th className="w-[14%] px-3 py-3">Type / Hall</th>
+                  <th className="w-[15%] px-3 py-3">Schedule</th>
+                  <th className="w-[15%] px-3 py-3">Amount &amp; Payment</th>
+                  <th className="w-[11%] px-2.5 py-3">Status</th>
+                  <th className="w-[12%] px-3 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-5 py-12 text-center text-slate-500"
+                    >
+                      Loading bookings...
+                    </td>
+                  </tr>
+                ) : bookings.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-5 py-12 text-center text-slate-500"
+                    >
+                      No bookings found matching the current filters.
+                    </td>
+                  </tr>
+                ) : (
+                  bookings.map((b) => (
+                    <tr
+                      key={b.id}
+                      className="transition-colors hover:bg-slate-50/70"
+                    >
+                      <td className="px-3 py-3 align-middle">
+                        <p className="truncate font-semibold text-slate-900 tabular-nums" title={b.id}>
+                          {b.id}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] text-slate-400 tabular-nums">
+                          {formatDate(b.bookingDate)}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <p
+                          className="truncate font-medium text-slate-900"
+                          title={b.customerName}
+                        >
+                          {b.customerName}
+                        </p>
+                        <p
+                          className="font-tamil mt-0.5 truncate text-[11px] text-slate-500"
+                          title={b.eventName}
+                        >
+                          {b.eventName}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <p
+                          className="truncate font-medium text-slate-700"
+                          title={b.eventType}
+                        >
+                          {b.eventType}
+                        </p>
+                        <div className="mt-1">
+                          <Badge variant="gold" className="px-1.5 py-0 text-[10px]">
+                            {b.hall}
+                          </Badge>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <p className="truncate font-medium text-slate-800 tabular-nums">
+                          {formatDate(b.eventDate)}
+                        </p>
+                        <p
+                          className="mt-0.5 truncate text-[10px] text-slate-500"
+                          title={b.eventTime}
+                        >
+                          {b.eventTime}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-semibold text-slate-900 tabular-nums">
+                            {formatCurrency(b.totalAmount)}
+                          </span>
+                          <Badge
+                            dot
+                            variant={getPaymentStatusVariant(b.paymentStatus)}
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            {b.paymentStatus}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 truncate text-[10px] text-slate-500 tabular-nums">
+                          Paid: {formatCurrency(b.totalPaid)}
+                        </p>
+                      </td>
+                      <td className="px-2.5 py-3 align-middle">
+                        <select
+                          value={b.bookingStatus}
+                          onChange={(e) =>
+                            setStatusConfirm({
+                              booking: b,
+                              nextStatus: e.target.value as BookingStatus,
+                            })
+                          }
+                          aria-label={`Change status for ${b.id}`}
+                          className="h-7 w-full rounded-md border border-slate-200 bg-white px-1.5 text-[11px] font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none cursor-pointer"
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Confirmed">Confirmed</option>
+                          <option value="Hold">Hold</option>
+                          <option value="Cancelled">Cancelled</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <div className="flex items-center justify-end gap-0.5">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            title="View Details, Customer & Payments"
+                            onClick={() => setDetailsId(b.id)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            title="Edit Booking"
+                            onClick={() => {
+                              setEditingBooking(b);
+                              setFormOpen(true);
+                            }}
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </Button>
+                          {b.bookingStatus !== "Cancelled" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Cancel Booking"
+                              className="h-7 w-7 text-amber-600 hover:bg-amber-50 hover:text-amber-700"
+                              onClick={() =>
+                                setStatusConfirm({
+                                  booking: b,
+                                  nextStatus: "Cancelled",
+                                })
+                              }
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {userRole === "super_admin" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title="Delete Booking (Super Admin)"
+                              className="h-7 w-7 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                              onClick={() => setDeleteTarget(b)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Modals */}
+      <TamilBookingFormModal
+        open={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingBooking(null);
+        }}
+        eventConfigs={eventConfigs}
+        editingBooking={editingBooking}
+        onSaved={() => loadBookings()}
+      />
+
+      <BookingDetailsModal
+        bookingId={detailsId}
+        onClose={() => setDetailsId(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(statusConfirm)}
+        onClose={() => setStatusConfirm(null)}
+        onConfirm={confirmStatusUpdate}
+        loading={actionLoading}
+        variant={
+          statusConfirm?.nextStatus === "Cancelled" ? "danger" : "primary"
+        }
+        title={
+          statusConfirm?.nextStatus === "Cancelled"
+            ? "Cancel Booking"
+            : "Confirm Status Change"
+        }
+        message={
+          statusConfirm?.nextStatus === "Cancelled"
+            ? `Are you sure you want to cancel booking ${statusConfirm.booking.id} (${statusConfirm.booking.hall} on ${formatDate(statusConfirm.booking.eventDate)})? Cancelling will immediately release this hall date for new bookings.`
+            : `Change status of booking ${statusConfirm?.booking.id} from ${statusConfirm?.booking.bookingStatus} to ${statusConfirm?.nextStatus}?`
+        }
+        confirmLabel={
+          statusConfirm?.nextStatus === "Cancelled"
+            ? "Yes, Cancel Booking"
+            : "Update Status"
+        }
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteBooking}
+        loading={actionLoading}
+        title="Delete Booking Permanently"
+        message={`Permanently delete booking ${deleteTarget?.id} and its associated payment records? This action cannot be undone.`}
+        confirmLabel="Delete Permanently"
+      />
+    </div>
+  );
+}

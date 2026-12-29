@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+:root {
+  --nk-navy: #0f2942;
+  --nk-navy-dark: #0a1d30;
+  --nk-navy-light: #1a3d5e;
+  --nk-gold: #c8a24e;
+  --nk-gold-soft: #f7f1e1;
+  --nk-bg: #f6f8fb;
+  --nk-surface: #ffffff;
+  --nk-border: #e5eaf0;
+}
+
+@layer base {
+  body {
+    background-color: var(--nk-bg);
+    color: #0f172a;
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-tamil {
+  font-family: var(--font-noto-tamil), "Noto Sans Tamil", "Latha", sans-serif;
+  line-height: 1.6;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
