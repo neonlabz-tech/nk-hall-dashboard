@@ -35,6 +35,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
 interface SafeUser {
@@ -757,7 +758,7 @@ export function SettingsView() {
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Account Role
             </label>
-            <select
+            <Select
               value={newUser.role}
               onChange={(e) => {
                 const nextRole = e.target.value as UserRole;
@@ -767,11 +768,11 @@ export function SettingsView() {
                   allowedPages: getDefaultPagesForRole(nextRole),
                 }));
               }}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm focus:border-[#0F2942] focus:outline-none"
             >
               <option value="admin_owner">Admin (Owner / Staff)</option>
               <option value="super_admin">Super Admin</option>
-            </select>
+            </Select>
           </div>
 
           {/* Dashboard Page Access Checkboxes */}

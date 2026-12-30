@@ -5,12 +5,16 @@ import type { PagePermissionKey, SessionUser, UserRole } from "@/types";
 
 export const SESSION_COOKIE_NAME = "nk_hall_session";
 const SESSION_SECRET =
-  process.env.AUTH_SECRET || "nk-wedding-hall-dashboard-secret-key-2026";
+  process.env.JWT_SECRET ||
+  process.env.AUTH_SECRET ||
+  "nk-wedding-hall-dashboard-secret-key-2026";
+const PASSWORD_SECRET =
+  process.env.PASSWORD_SECRET || "nk-wedding-hall-dashboard-secret-key-2026";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export function hashPassword(password: string): string {
   return crypto
-    .createHmac("sha256", SESSION_SECRET)
+    .createHmac("sha256", PASSWORD_SECRET)
     .update(password)
     .digest("hex");
 }
@@ -23,59 +27,100 @@ export function verifyPassword(password: string, hash: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-interface TokenPayload extends SessionUser {
+interface JwtHeader {
+  alg: "HS256";
+  typ: "JWT";
+}
+
+interface JwtPayload extends SessionUser {
+  sub: string;
+  iat: number;
   exp: number;
 }
 
 export function signSessionToken(user: SessionUser): string {
-  const payload: TokenPayload = {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const header: JwtHeader = { alg: "HS256", typ: "JWT" };
+  const payload: JwtPayload = {
     ...user,
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+    sub: user.id,
+    iat: nowSeconds,
+    exp: nowSeconds + SESSION_TTL_SECONDS,
   };
+
+  const encodedHeader = Buffer.from(JSON.stringify(header)).toString(
+    "base64url"
+  );
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString(
     "base64url"
   );
+  const signingInput = `${encodedHeader}.${encodedPayload}`;
   const signature = crypto
     .createHmac("sha256", SESSION_SECRET)
-    .update(encodedPayload)
+    .update(signingInput)
     .digest("base64url");
-  return `${encodedPayload}.${signature}`;
+
+  return `${signingInput}.${signature}`;
 }
 
 export function verifySessionToken(token: string): SessionUser | null {
   try {
     const parts = token.split(".");
-    if (parts.length !== 2) return null;
-    const [encodedPayload, signature] = parts;
+    if (parts.length !== 3) return null;
+    const [encodedHeader, encodedPayload, signature] = parts;
+    if (!encodedHeader || !encodedPayload || !signature) return null;
+
+    const header = JSON.parse(
+      Buffer.from(encodedHeader, "base64url").toString("utf-8")
+    ) as Partial<JwtHeader>;
+    if (header.alg !== "HS256" || (header.typ && header.typ !== "JWT")) {
+      return null;
+    }
+
     const expectedSig = crypto
       .createHmac("sha256", SESSION_SECRET)
-      .update(encodedPayload)
+      .update(`${encodedHeader}.${encodedPayload}`)
       .digest("base64url");
 
     const sigBuf = Buffer.from(signature);
     const expBuf = Buffer.from(expectedSig);
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    if (
+      sigBuf.length !== expBuf.length ||
+      !crypto.timingSafeEqual(sigBuf, expBuf)
+    ) {
       return null;
     }
 
     const parsed = JSON.parse(
       Buffer.from(encodedPayload, "base64url").toString("utf-8")
-    ) as TokenPayload;
+    ) as Partial<JwtPayload>;
 
-    if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      typeof parsed.exp !== "number" ||
+      !Number.isFinite(parsed.exp) ||
+      parsed.exp < Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
 
+    const userId = parsed.id || parsed.sub;
+    if (!userId || !parsed.username || !parsed.role) {
+      return null;
+    }
+
+    const role: UserRole =
+      parsed.role === "super_admin" ? "super_admin" : "admin_owner";
+
     return {
-      id: parsed.id,
-      name: parsed.name,
+      id: userId,
+      name: parsed.name || parsed.username,
       username: parsed.username,
-      email: parsed.email,
-      role: parsed.role,
+      email: parsed.email || "",
+      role,
       allowedPages:
         Array.isArray(parsed.allowedPages) && parsed.allowedPages.length > 0
-          ? parsed.allowedPages
-          : getDefaultPagesForRole(parsed.role),
+          ? (parsed.allowedPages as PagePermissionKey[])
+          : getDefaultPagesForRole(role),
     };
   } catch {
     return null;

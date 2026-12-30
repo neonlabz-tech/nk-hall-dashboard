@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const date = searchParams.get("date");
   const excludeBookingId = searchParams.get("excludeBookingId") || undefined;
 
-  const db = readDb();
+  const db = await readDb();
 
   if (hall && date) {
     if (hall !== "NK1" && hall !== "NK2") {

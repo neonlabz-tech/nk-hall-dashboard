@@ -23,6 +23,7 @@ import type {
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
 interface TamilBookingFormModalProps {
@@ -335,7 +336,7 @@ export function TamilBookingFormModal({
       onClose={onClose}
       title={activeConfig.tamilTitle}
       description={activeConfig.tamilDescription}
-      size="2xl"
+      size="xl"
       tamilHeader
     >
       <form onSubmit={handleSubmit} className="font-tamil space-y-5">
@@ -350,56 +351,53 @@ export function TamilBookingFormModal({
           </div>
         )}
 
-        {/* Event Type & Hall Selection */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* Event Type, Hall, Status & Schedule */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               நிகழ்வு வகை <span className="text-rose-500">*</span>
             </label>
-            <select
+            <Select
               value={eventType}
               onChange={(e) => {
                 setEventType(e.target.value as EventTypeKey);
                 if (!editingBooking) setEventDetails({});
               }}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               {configs.map((cfg) => (
                 <option key={cfg.id} value={cfg.eventType}>
-                  {cfg.tamilTitle.replace(" மண்டப முன்பதிவு படிவம்", "").replace(" முன்பதிவு படிவம்", "")}
+                  {cfg.tamilTitle
+                    .replace(" மண்டப முன்பதிவு படிவம்", "")
+                    .replace(" முன்பதிவு படிவம்", "")
+                    .replace(/ திருமண$/, " திருமணம்")}
                 </option>
               ))}
-            </select>
-            <p className="mt-1 text-[11px] text-slate-500">
-              நிகழ்வு வகையை மாற்றினால் அதற்கேற்ற படிவம் தானாகத் திறக்கும்
-            </p>
+            </Select>
           </div>
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               மண்டபம் <span className="text-rose-500">*</span>
             </label>
-            <select
+            <Select
               value={hall}
               onChange={(e) => setHall(e.target.value as HallCode)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               <option value="NK1">NK1 மண்டபம் (பெரிய மண்டபம்)</option>
               <option value="NK2">NK2 மண்டபம் (நவீன மண்டபம்)</option>
-            </select>
-            <p className="mt-1 text-[11px] text-slate-500">
-              NK1 மற்றும் NK2 மண்டபங்களுக்கு தனித்தனி கிடைக்கும் தன்மை
-            </p>
+            </Select>
           </div>
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               முன்பதிவு நிலை
             </label>
-            <select
+            <Select
               value={bookingStatus}
               onChange={(e) => setBookingStatus(e.target.value as BookingStatus)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               <option value="Pending">நிலுவையில் உள்ளது (Pending)</option>
               <option value="Confirmed">உறுதிப்படுத்தப்பட்டது (Confirmed)</option>
@@ -407,7 +405,51 @@ export function TamilBookingFormModal({
               {editingBooking && (
                 <option value="Cancelled">ரத்து செய்யப்பட்டது (Cancelled)</option>
               )}
-            </select>
+            </Select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              நிகழ்வு திகதி <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="date"
+              min={!editingBooking ? getTodayISO() : undefined}
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              நிகழ்வு நேரம் <span className="text-rose-500">*</span>
+            </label>
+            <Select
+              value={eventTime}
+              onChange={(e) => setEventTime(e.target.value)}
+              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+            >
+              {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
+                <option key={slot.value} value={slot.value}>
+                  {slot.tamilLabel}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+              விருந்தினர் எண்ணிக்கை <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={guestCount}
+              onChange={(e) => setGuestCount(sanitizeNumericInput(e.target.value))}
+              placeholder="உதாரணம்: 500"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
+            />
           </div>
         </div>
 
@@ -450,62 +492,15 @@ export function TamilBookingFormModal({
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
                   />
                 )}
-                {field.tamilDescription && (
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    {field.tamilDescription}
-                  </p>
-                )}
               </div>
             ))}
           </div>
         </div>
 
-        {/* Date, Time, Guests, Contact, Amount */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              நிகழ்வு திகதி <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="date"
-              min={!editingBooking ? getTodayISO() : undefined}
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
-            />
-          </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              நிகழ்வு நேரம் <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={eventTime}
-              onChange={(e) => setEventTime(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
-            >
-              {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
-                <option key={slot.value} value={slot.value}>
-                  {slot.tamilLabel}
-                </option>
-              ))}
-            </select>
-          </div>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              விருந்தினர் எண்ணிக்கை <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={guestCount}
-              onChange={(e) => setGuestCount(sanitizeNumericInput(e.target.value))}
-              placeholder="உதாரணம்: 500"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
-            />
-          </div>
-
+        {/* Contact & Total Amount */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               தொடர்பு விவரங்கள் (இலங்கை எண்) <span className="text-rose-500">*</span>
@@ -520,7 +515,7 @@ export function TamilBookingFormModal({
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
               மொத்த முன்பதிவு தொகை (LKR) <span className="text-rose-500">*</span>
             </label>
@@ -591,7 +586,7 @@ export function TamilBookingFormModal({
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
-                <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                <div className="max-h-40 space-y-1.5 overflow-y-auto py-0.5">
                   {searchingCustomers ? (
                     <p className="py-2 text-xs text-slate-500">
                       வாடிக்கையாளர்கள் தேடப்படுகிறார்கள்...
@@ -620,7 +615,8 @@ export function TamilBookingFormModal({
                           <div>
                             <p className="font-semibold">{c.fullName}</p>
                             <p className="text-[11px] text-slate-500">
-                              {c.phone1} &bull; {c.address}
+                              {c.phone1}
+                              {c.phone2 ? ` / ${c.phone2}` : ""} &bull; {c.address}
                             </p>
                           </div>
                           {selected && (

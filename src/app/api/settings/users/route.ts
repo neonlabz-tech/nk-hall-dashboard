@@ -32,7 +32,7 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = readDb();
+  const db = await readDb();
   const users = db.users.map(({ passwordHash: _ignored, ...safe }) => ({
     ...safe,
     allowedPages:
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const exists = db.users.some(
       (u) =>
         u.email.toLowerCase() === body.email!.toLowerCase() ||
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
       `Created ${newUser.role} account for ${newUser.name} with access to: ${allowedPages.join(", ")}`,
       newUser.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     const { passwordHash: _ignored, ...safeUser } = newUser;
     return NextResponse.json({ user: safeUser }, { status: 201 });
@@ -158,7 +158,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const target = db.users.find((u) => u.id === body.id);
     if (!target) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
@@ -190,7 +190,7 @@ export async function PATCH(request: Request) {
       `Updated account ${target.email} (Role: ${target.role}, Active: ${target.active}, Pages: ${(target.allowedPages ?? []).join(", ")})`,
       target.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     const { passwordHash: _ignored, ...safeUser } = target;
     return NextResponse.json({ user: safeUser });

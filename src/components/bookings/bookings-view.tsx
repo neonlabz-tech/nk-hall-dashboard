@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { BookingDetailsModal } from "@/components/bookings/booking-details-modal";
@@ -176,7 +177,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <select
+            <Select
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
               className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
@@ -187,9 +188,9 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                   {t}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={hall}
               onChange={(e) => setHall(e.target.value)}
               className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
@@ -197,7 +198,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               <option value="">All Halls (NK1 &amp; NK2)</option>
               <option value="NK1">Hall NK1</option>
               <option value="NK2">Hall NK2</option>
-            </select>
+            </Select>
 
             <input
               type="date"
@@ -206,7 +207,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             />
 
-            <select
+            <Select
               value={paymentStatus}
               onChange={(e) => setPaymentStatus(e.target.value)}
               className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
@@ -215,9 +216,9 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               <option value="Paid">Paid</option>
               <option value="Partial">Partial</option>
               <option value="Unpaid">Unpaid</option>
-            </select>
+            </Select>
 
-            <select
+            <Select
               value={bookingStatus}
               onChange={(e) => setBookingStatus(e.target.value)}
               className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
@@ -227,7 +228,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               <option value="Pending">Pending</option>
               <option value="Hold">Hold</option>
               <option value="Cancelled">Cancelled</option>
-            </select>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -337,7 +338,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                         </p>
                       </td>
                       <td className="px-2.5 py-3 align-middle">
-                        <select
+                        <Select
                           value={b.bookingStatus}
                           onChange={(e) =>
                             setStatusConfirm({
@@ -346,13 +347,13 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                             })
                           }
                           aria-label={`Change status for ${b.id}`}
-                          className="h-7 w-full rounded-md border border-slate-200 bg-white px-1.5 text-[11px] font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none cursor-pointer"
+                          className="h-7 rounded-md border border-slate-200 bg-white pr-7 pl-2 text-[11px] font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none cursor-pointer"
                         >
                           <option value="Pending">Pending</option>
                           <option value="Confirmed">Confirmed</option>
                           <option value="Hold">Hold</option>
                           <option value="Cancelled">Cancelled</option>
-                        </select>
+                        </Select>
                       </td>
                       <td className="px-3 py-3 align-middle">
                         <div className="flex items-center justify-end gap-0.5">

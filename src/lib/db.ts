@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { MongoClient, type Db } from "mongodb";
 import { DEFAULT_EVENT_CONFIGS } from "@/config/event-forms";
 import { hashPassword } from "@/lib/auth";
 import type {
@@ -16,13 +17,38 @@ import type {
 
 /**
  * Data access layer for NK Wedding Hall Dashboard.
- * Uses a persistent local JSON store (.data/nk-hall-db.json) for immediate zero-config operation
- * while maintaining MongoDB-compatible collection structures so migrating to MongoDB
- * only requires swapping the read/write persistence calls below.
+ * Backed by MongoDB Atlas (configured via MONGO_URI in .env),
+ * with one-time automatic seeding from .data/nk-hall-db.json or initial seed data.
  */
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DB_FILE = path.join(DATA_DIR, "nk-hall-db.json");
+const DB_NAME = process.env.MONGO_DB_NAME || "nk_hall_dashboard";
+
+declare global {
+  var __nkMongoClientPromise: Promise<MongoClient> | undefined;
+  var __nkMongoSeedPromise: Promise<void> | undefined;
+}
+
+function getMongoUri(): string {
+  const uri = process.env.MONGO_URI || process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error("Missing MONGO_URI environment variable.");
+  }
+  return uri;
+}
+
+async function getMongoDb(): Promise<Db> {
+  if (!globalThis.__nkMongoClientPromise) {
+    const client = new MongoClient(getMongoUri(), {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10000,
+    });
+    globalThis.__nkMongoClientPromise = client.connect();
+  }
+  const client = await globalThis.__nkMongoClientPromise;
+  return client.db(DB_NAME);
+}
 
 function offsetDate(daysFromToday: number): string {
   const d = new Date();
@@ -424,30 +450,109 @@ function createInitialSeedData(): DatabaseSchema {
   };
 }
 
-export function readDb(): DatabaseSchema {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function loadSeedOrLocalFallback(): DatabaseSchema {
+  if (fs.existsSync(DB_FILE)) {
+    try {
+      const raw = fs.readFileSync(DB_FILE, "utf-8");
+      return JSON.parse(raw) as DatabaseSchema;
+    } catch {
+      return createInitialSeedData();
+    }
   }
-  if (!fs.existsSync(DB_FILE)) {
-    const initial = createInitialSeedData();
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), "utf-8");
-    return initial;
-  }
-  try {
-    const raw = fs.readFileSync(DB_FILE, "utf-8");
-    return JSON.parse(raw) as DatabaseSchema;
-  } catch {
-    const initial = createInitialSeedData();
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), "utf-8");
-    return initial;
+  return createInitialSeedData();
+}
+
+async function replaceCollection<T extends object>(
+  mongoDb: Db,
+  name: string,
+  docs: T[]
+): Promise<void> {
+  const collection = mongoDb.collection(name);
+  await collection.deleteMany({});
+  if (docs.length > 0) {
+    const sanitized = docs.map((doc) => {
+      const copy = { ...(doc as Record<string, unknown>) };
+      delete copy._id;
+      return copy;
+    });
+    await collection.insertMany(sanitized);
   }
 }
 
-export function writeDb(data: DatabaseSchema): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+async function ensureSeeded(mongoDb: Db): Promise<void> {
+  if (!globalThis.__nkMongoSeedPromise) {
+    globalThis.__nkMongoSeedPromise = (async () => {
+      const userCount = await mongoDb.collection("users").countDocuments();
+      if (userCount > 0) return;
+
+      const seed = loadSeedOrLocalFallback();
+      await Promise.all([
+        replaceCollection(mongoDb, "users", seed.users),
+        replaceCollection(mongoDb, "customers", seed.customers),
+        replaceCollection(mongoDb, "bookings", seed.bookings),
+        replaceCollection(mongoDb, "payments", seed.payments),
+        replaceCollection(mongoDb, "eventConfigs", seed.eventConfigs),
+        replaceCollection(mongoDb, "activityLogs", seed.activityLogs),
+      ]);
+    })().catch((err) => {
+      globalThis.__nkMongoSeedPromise = undefined;
+      throw err;
+    });
   }
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), "utf-8");
+  await globalThis.__nkMongoSeedPromise;
+}
+
+export async function readDb(): Promise<DatabaseSchema> {
+  const mongoDb = await getMongoDb();
+  await ensureSeeded(mongoDb);
+
+  const [users, customers, bookings, payments, eventConfigs, activityLogs] =
+    await Promise.all([
+      mongoDb.collection("users").find({}, { projection: { _id: 0 } }).toArray(),
+      mongoDb
+        .collection("customers")
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+      mongoDb
+        .collection("bookings")
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+      mongoDb
+        .collection("payments")
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+      mongoDb
+        .collection("eventConfigs")
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+      mongoDb
+        .collection("activityLogs")
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+    ]);
+
+  return {
+    users: users as unknown as DatabaseSchema["users"],
+    customers: customers as unknown as DatabaseSchema["customers"],
+    bookings: bookings as unknown as DatabaseSchema["bookings"],
+    payments: payments as unknown as DatabaseSchema["payments"],
+    eventConfigs: eventConfigs as unknown as DatabaseSchema["eventConfigs"],
+    activityLogs: activityLogs as unknown as DatabaseSchema["activityLogs"],
+  };
+}
+
+export async function writeDb(data: DatabaseSchema): Promise<void> {
+  const mongoDb = await getMongoDb();
+  await ensureSeeded(mongoDb);
+
+  await Promise.all([
+    replaceCollection(mongoDb, "users", data.users),
+    replaceCollection(mongoDb, "customers", data.customers),
+    replaceCollection(mongoDb, "bookings", data.bookings),
+    replaceCollection(mongoDb, "payments", data.payments),
+    replaceCollection(mongoDb, "eventConfigs", data.eventConfigs),
+    replaceCollection(mongoDb, "activityLogs", data.activityLogs),
+  ]);
 }
 
 export function calculatePaymentStatus(

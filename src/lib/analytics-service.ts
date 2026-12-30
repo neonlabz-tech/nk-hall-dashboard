@@ -35,14 +35,14 @@ export function resolveAnalyticsDateBounds(
   };
 }
 
-export function buildAnalyticsData(
+export async function buildAnalyticsData(
   role: UserRole,
   range = "this_year",
   start?: string,
   end?: string
 ) {
   const bounds = resolveAnalyticsDateBounds(range, start, end);
-  const db = readDb();
+  const db = await readDb();
 
   const filteredBookings = db.bookings.filter(
     (b) => b.eventDate >= bounds.from && b.eventDate <= bounds.to

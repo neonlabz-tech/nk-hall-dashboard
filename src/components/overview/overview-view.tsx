@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { BookingDetailsModal } from "@/components/bookings/booking-details-modal";
 import { TamilBookingFormModal } from "@/components/bookings/tamil-booking-form-modal";
 import { HallAvailabilityCalendar } from "@/components/overview/hall-availability-calendar";
@@ -251,7 +252,7 @@ export function OverviewView() {
                 className="h-8 rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs focus:border-[#0F2942] focus:outline-none"
               />
             </div>
-            <select
+            <Select
               value={hallFilter}
               onChange={(e) => setHallFilter(e.target.value)}
               className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-[#0F2942] focus:outline-none"
@@ -259,8 +260,8 @@ export function OverviewView() {
               <option value="">All Halls</option>
               <option value="NK1">NK1</option>
               <option value="NK2">NK2</option>
-            </select>
-            <select
+            </Select>
+            <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-[#0F2942] focus:outline-none"
@@ -269,7 +270,7 @@ export function OverviewView() {
               <option value="Confirmed">Confirmed</option>
               <option value="Pending">Pending</option>
               <option value="Hold">Hold</option>
-            </select>
+            </Select>
           </div>
         </CardHeader>
 

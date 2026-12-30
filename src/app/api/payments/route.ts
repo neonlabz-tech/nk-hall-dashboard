@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   const paymentDate = searchParams.get("paymentDate") || "";
   const paymentStatus = searchParams.get("paymentStatus") || "";
 
-  const db = readDb();
+  const db = await readDb();
   const bookingMap = new Map(db.bookings.map((b) => [b.id, b]));
 
   let payments = db.payments.map((p) => {
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const booking = db.bookings.find((b) => b.id === body.bookingId);
     if (!booking) {
       return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
       `Recorded manual ${payment.paymentMethod} payment of LKR ${payment.paymentAmount.toLocaleString()} for ${booking.id}`,
       payment.id
     );
-    writeDb(db);
+    await writeDb(db);
 
     return NextResponse.json(
       { payment, booking: updatedBooking },
