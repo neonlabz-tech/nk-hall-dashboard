@@ -98,8 +98,14 @@ export async function PATCH(
       updates.contactInfo = body.contactInfo.trim();
     if (body.specialRequirements !== undefined)
       updates.specialRequirements = body.specialRequirements;
-    if (body.eventDetails !== undefined)
-      updates.eventDetails = body.eventDetails;
+    if (body.eventDetails !== undefined) {
+      const cleaned: Record<string, string> = {};
+      for (const [k, v] of Object.entries(body.eventDetails)) {
+        const trimmed = typeof v === "string" ? v.trim() : "";
+        if (trimmed) cleaned[k] = trimmed;
+      }
+      updates.eventDetails = cleaned;
+    }
     if (body.bookingStatus !== undefined)
       updates.bookingStatus = body.bookingStatus;
     if (body.totalAmount !== undefined) {

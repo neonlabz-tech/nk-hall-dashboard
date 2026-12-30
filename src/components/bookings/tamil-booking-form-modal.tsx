@@ -1,12 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Search, UserPlus } from "lucide-react";
+import { CheckCircle2, Download, Printer, Search, UserPlus } from "lucide-react";
 import {
   DEFAULT_EVENT_CONFIGS,
   EVENT_TIME_SLOTS_TAMIL,
+  isHinduWeddingEventType,
+  isWeddingEventType,
+  SAMBAL_OPTIONS,
 } from "@/config/event-forms";
 import { getTodayISO } from "@/lib/format";
+import { printNKApplicationForm } from "@/lib/print-booking-form";
 import {
   isValidAddress,
   isValidPhone,
@@ -23,7 +27,6 @@ import type {
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
 interface TamilBookingFormModalProps {
@@ -42,7 +45,7 @@ export function TamilBookingFormModal({
   onClose,
   onSaved,
   eventConfigs = DEFAULT_EVENT_CONFIGS,
-  initialEventType = "Tamil Wedding",
+  initialEventType = "Hindu Wedding",
   initialHall = "NK1",
   initialDate = "",
   editingBooking = null,
@@ -83,10 +86,12 @@ export function TamilBookingFormModal({
 
   // Customer selection / lookup by phone
   const [customerMode, setCustomerMode] = React.useState<"existing" | "new">(
-    editingBooking ? "existing" : "existing"
+    "existing"
   );
   const [phoneQuery, setPhoneQuery] = React.useState("");
-  const [matchingCustomers, setMatchingCustomers] = React.useState<Customer[]>([]);
+  const [matchingCustomers, setMatchingCustomers] = React.useState<Customer[]>(
+    []
+  );
   const [selectedCustomerId, setSelectedCustomerId] = React.useState(
     editingBooking?.customerId ?? ""
   );
@@ -102,13 +107,26 @@ export function TamilBookingFormModal({
   const [searchingCustomers, setSearchingCustomers] = React.useState(false);
 
   const activeConfig =
-    configs.find((c) => c.eventType === eventType) ?? configs[0];
+    configs.find((c) => c.eventType === eventType) ??
+    DEFAULT_EVENT_CONFIGS.find((c) => c.eventType === eventType) ??
+    DEFAULT_EVENT_CONFIGS[0];
+
+  const isWedding = isWeddingEventType(eventType);
+  const isHinduWedding = isHinduWeddingEventType(eventType);
+
+  const setDetail = (key: string, value: string) => {
+    setEventDetails((prev) => ({ ...prev, [key]: value }));
+  };
 
   React.useEffect(() => {
     if (!open) return;
     setValidationError("");
     if (editingBooking) {
-      setEventType(editingBooking.eventType);
+      const normalizedType =
+        (editingBooking.eventType as string) === "Tamil Wedding"
+          ? "Hindu Wedding"
+          : editingBooking.eventType;
+      setEventType(normalizedType);
       setHall(editingBooking.hall);
       setEventDate(editingBooking.eventDate);
       setEventTime(editingBooking.eventTime);
@@ -128,8 +146,10 @@ export function TamilBookingFormModal({
       setGuestCount("300");
       setContactInfo("");
       setSpecialRequirements("");
-      const cfg = configs.find((c) => c.eventType === initialEventType);
-      setTotalAmount(String(cfg?.defaultBasePrice ?? 350000));
+      const cfg =
+        configs.find((c) => c.eventType === initialEventType) ??
+        DEFAULT_EVENT_CONFIGS.find((c) => c.eventType === initialEventType);
+      setTotalAmount(String(cfg?.defaultBasePrice ?? 450000));
       setBookingStatus("Pending");
       setEventDetails({});
       setSelectedCustomerId("");
@@ -140,7 +160,9 @@ export function TamilBookingFormModal({
 
   React.useEffect(() => {
     if (!open || editingBooking) return;
-    const cfg = configs.find((c) => c.eventType === eventType);
+    const cfg =
+      configs.find((c) => c.eventType === eventType) ??
+      DEFAULT_EVENT_CONFIGS.find((c) => c.eventType === eventType);
     if (cfg) {
       setTotalAmount(String(cfg.defaultBasePrice));
     }
@@ -174,14 +196,6 @@ export function TamilBookingFormModal({
     e.preventDefault();
     setValidationError("");
 
-    // Tamil validation messages for all required event fields
-    for (const field of activeConfig.fields) {
-      if (field.required && !(eventDetails[field.key] || "").trim()) {
-        setValidationError(`தயவுசெய்து "${field.tamilLabel}" விவரத்தை உள்ளிடவும்.`);
-        return;
-      }
-    }
-
     if (!eventDate) {
       setValidationError("தயவுசெய்து நிகழ்வு திகதியைத் தேர்ந்தெடுக்கவும்.");
       return;
@@ -194,64 +208,60 @@ export function TamilBookingFormModal({
       return;
     }
 
-    if (!contactInfo.trim() || !isValidPhone(contactInfo)) {
+    if (contactInfo.trim() && !isValidPhone(contactInfo)) {
       setValidationError(
         "தயவுசெய்து சரியான இலங்கை தொலைபேசி எண்ணை (உதாரணம்: 077 451 2290 அல்லது +94 77 451 2290) உள்ளிடவும்."
       );
       return;
     }
 
-    const numericGuests = Number(guestCount);
-    if (Number.isNaN(numericGuests) || numericGuests <= 0) {
-      setValidationError("சரியான விருந்தினர் எண்ணிக்கையை உள்ளிடவும்.");
-      return;
-    }
+    const numericGuests = guestCount.trim() ? Number(guestCount) : 0;
+    const numericAmount = totalAmount.trim() ? Number(totalAmount) : 0;
 
-    const numericAmount = Number(totalAmount);
-    if (Number.isNaN(numericAmount) || numericAmount <= 0) {
-      setValidationError("சரியான மொத்த முன்பதிவு தொகையை உள்ளிடவும்.");
-      return;
-    }
-
-    if (!editingBooking) {
-      if (customerMode === "existing" && !selectedCustomerId) {
+    if (!editingBooking && customerMode === "new") {
+      if (newCustomer.phone1.trim() && !isValidPhone(newCustomer.phone1)) {
         setValidationError(
-          "தயவுசெய்து வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும் அல்லது புதிய வாடிக்கையாளரைச் சேர்க்கவும்."
+          "சரியான முதன்மை தொலைபேசி எண்ணை (இலங்கை எண்) உள்ளிடவும்."
         );
         return;
       }
-      if (customerMode === "new") {
-        if (!newCustomer.fullName.trim()) {
-          setValidationError("புதிய வாடிக்கையாளரின் முழுப் பெயரை உள்ளிடவும்.");
-          return;
-        }
-        if (!isValidPhone(newCustomer.phone1)) {
-          setValidationError(
-            "சரியான முதன்மை தொலைபேசி எண்ணை (9-15 இலக்கங்கள்) உள்ளிடவும்."
-          );
-          return;
-        }
-        if (newCustomer.phone2.trim() && !isValidPhone(newCustomer.phone2)) {
-          setValidationError(
-            "மாற்று தொலைபேசி எண் தவறானது. சரியான 9-15 இலக்க எண்ணை உள்ளிடவும்."
-          );
-          return;
-        }
-        if (!isValidAddress(newCustomer.address)) {
-          setValidationError(
-            "தயவுசெய்து முழுமையான வீட்டு முகவரியை (குறைந்தது 5 எழுத்துக்கள்) உள்ளிடவும்."
-          );
-          return;
-        }
+      if (newCustomer.phone2.trim() && !isValidPhone(newCustomer.phone2)) {
+        setValidationError("மாற்று தொலைபேசி எண் தவறானது.");
+        return;
+      }
+      if (newCustomer.address.trim() && !isValidAddress(newCustomer.address)) {
+        setValidationError(
+          "தயவுசெய்து முழுமையான வீட்டு முகவரியை (குறைந்தது 5 எழுத்துக்கள்) உள்ளிடவும்."
+        );
+        return;
+      }
+    }
+
+    // Validate optional wedding phone fields only when filled
+    const optionalPhones: Array<[string, string]> = [
+      ["phone2", "தொலைபேசி இல (2)"],
+      ["phone3", "தொலைபேசி இல (3)"],
+      ["gurukkalPhone", "குருக்கள் தொலைபேசி எண்"],
+      ["assistantPhone", "உதவியாளர் தொலைபேசி எண்"],
+      ["manavaraiMakerPhone", "மணவறை செய்பவர் தொலைபேசி எண்"],
+      ["decoratorPhone", "அலங்காரம் செய்பவர் தொலைபேசி எண்"],
+      ["videoPhone", "வீடியோ தொலைபேசி எண்"],
+    ];
+    for (const [key, label] of optionalPhones) {
+      const val = (eventDetails[key] || "").trim();
+      if (val && !isValidPhone(val)) {
+        setValidationError(`${label} தவறானது. சரியான இலங்கை எண்ணை உள்ளிடவும்.`);
+        return;
       }
     }
 
     setSubmitting(true);
     try {
-      // Re-check hall availability right before saving
       const availRes = await fetch(
         `/api/availability?hall=${encodeURIComponent(hall)}&date=${encodeURIComponent(eventDate)}${
-          editingBooking ? `&excludeBookingId=${encodeURIComponent(editingBooking.id)}` : ""
+          editingBooking
+            ? `&excludeBookingId=${encodeURIComponent(editingBooking.id)}`
+            : ""
         }`
       );
       if (availRes.ok && bookingStatus !== "Cancelled") {
@@ -268,6 +278,23 @@ export function TamilBookingFormModal({
         }
       }
 
+      // Keep ONLY filled (non-empty) fields when saving to MongoDB
+      const finalDetails: Record<string, string> = {};
+      for (const [k, v] of Object.entries(eventDetails)) {
+        const trimmed = (v || "").trim();
+        if (!trimmed) continue;
+        if (
+          !isHinduWedding &&
+          (k === "gurukkalName" ||
+            k === "gurukkalPhone" ||
+            k === "assistantName" ||
+            k === "assistantPhone")
+        ) {
+          continue;
+        }
+        finalDetails[k] = trimmed;
+      }
+
       const url = editingBooking
         ? `/api/bookings/${editingBooking.id}`
         : "/api/bookings";
@@ -282,12 +309,13 @@ export function TamilBookingFormModal({
             guestCount: numericGuests,
             contactInfo,
             specialRequirements,
-            eventDetails,
+            eventDetails: finalDetails,
             totalAmount: numericAmount,
             bookingStatus,
           }
         : {
-            customerId: customerMode === "existing" ? selectedCustomerId : undefined,
+            customerId:
+              customerMode === "existing" ? selectedCustomerId : undefined,
             newCustomer: customerMode === "new" ? newCustomer : undefined,
             eventType,
             hall,
@@ -296,7 +324,7 @@ export function TamilBookingFormModal({
             guestCount: numericGuests,
             contactInfo,
             specialRequirements,
-            eventDetails,
+            eventDetails: finalDetails,
             totalAmount: numericAmount,
             bookingStatus,
           };
@@ -310,7 +338,8 @@ export function TamilBookingFormModal({
       const data = (await res.json()) as { booking?: Booking; error?: string };
       if (!res.ok || !data.booking) {
         setValidationError(
-          data.error || "முன்பதிவைச் சேமிப்பதில் பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்."
+          data.error ||
+            "முன்பதிவைச் சேமிப்பதில் பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்."
         );
         return;
       }
@@ -330,74 +359,155 @@ export function TamilBookingFormModal({
     }
   }
 
+  function handlePrintCurrentForm(mode: "print" | "download" = "print") {
+    const selectedCustomer =
+      matchingCustomers.find((c) => c.id === selectedCustomerId) ?? null;
+    const customerName =
+      editingBooking?.customerName ||
+      selectedCustomer?.fullName ||
+      newCustomer.fullName ||
+      eventDetails.applicantName ||
+      "";
+    const customerAddress =
+      selectedCustomer?.address ||
+      newCustomer.address ||
+      eventDetails.applicantAddress ||
+      "";
+    const customerPhone =
+      contactInfo || selectedCustomer?.phone1 || newCustomer.phone1 || "";
+
+    const draftBooking: Booking = {
+      id: editingBooking?.id || "DRAFT",
+      customerId: editingBooking?.customerId || selectedCustomerId || "NEW",
+      customerName,
+      eventName:
+        editingBooking?.eventName ||
+        (eventDetails.groomName && eventDetails.brideName
+          ? `${eventDetails.brideName} & ${eventDetails.groomName}`
+          : eventType),
+      eventType,
+      hall,
+      bookingDate: editingBooking?.bookingDate || getTodayISO(),
+      eventDate: eventDate || getTodayISO(),
+      eventTime,
+      guestCount: Number(guestCount) || 0,
+      contactInfo: customerPhone,
+      specialRequirements,
+      eventDetails,
+      totalAmount: Number(totalAmount) || 0,
+      totalPaid: editingBooking?.totalPaid ?? 0,
+      remainingBalance:
+        editingBooking?.remainingBalance ?? (Number(totalAmount) || 0),
+      paymentStatus: editingBooking?.paymentStatus ?? "Unpaid",
+      bookingStatus,
+      createdBy: editingBooking?.createdBy || "Admin",
+      createdAt: editingBooking?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const draftCustomer: Customer | null = customerName
+      ? {
+          id: draftBooking.customerId,
+          fullName: customerName,
+          address: customerAddress,
+          phone1: customerPhone,
+          phone2: selectedCustomer?.phone2 || newCustomer.phone2 || "",
+          createdAt: getTodayISO(),
+        }
+      : null;
+
+    printNKApplicationForm({
+      booking: draftBooking,
+      customer: draftCustomer,
+      payments: [],
+      includeGurukkalPage: isHinduWedding,
+      mode,
+    });
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={activeConfig.tamilTitle}
       description={activeConfig.tamilDescription}
-      size="xl"
+      size="2xl"
       tamilHeader
+      headerActions={
+        <>
+          <button
+            type="button"
+            onClick={() => handlePrintCurrentForm("print")}
+            title="Print Form"
+            aria-label="Print Form"
+            className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <Printer className="h-4.5 w-4.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handlePrintCurrentForm("download")}
+            title="Download PDF"
+            aria-label="Download PDF"
+            className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <Download className="h-4.5 w-4.5" />
+          </button>
+        </>
+      }
     >
       <form onSubmit={handleSubmit} className="font-tamil space-y-5">
-        {/* Tamil Instructions Banner */}
-        <div className="rounded-xl border border-[#e6d3a3] bg-[#f7f1e1]/70 px-4 py-3 text-xs leading-relaxed text-[#6b4f12]">
-          {activeConfig.tamilInstructions}
-        </div>
-
         {validationError && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
             {validationError}
           </div>
         )}
 
-        {/* Event Type, Hall, Status & Schedule */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* 1. Event Type, Hall & Status */}
+        <div className="grid gap-3.5 sm:grid-cols-3">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              நிகழ்வு வகை <span className="text-rose-500">*</span>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              நிகழ்ச்சியின் தன்மை
             </label>
-            <Select
+            <select
               value={eventType}
               onChange={(e) => {
                 setEventType(e.target.value as EventTypeKey);
-                if (!editingBooking) setEventDetails({});
               }}
-              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
-              {configs.map((cfg) => (
+              {DEFAULT_EVENT_CONFIGS.map((cfg) => (
                 <option key={cfg.id} value={cfg.eventType}>
                   {cfg.tamilTitle
                     .replace(" மண்டப முன்பதிவு படிவம்", "")
-                    .replace(" முன்பதிவு படிவம்", "")
-                    .replace(/ திருமண$/, " திருமணம்")}
+                    .replace(" முன்பதிவு படிவம்", "")}
                 </option>
               ))}
-            </Select>
+            </select>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              மண்டபம் <span className="text-rose-500">*</span>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              மண்டபம் (NK)
             </label>
-            <Select
+            <select
               value={hall}
               onChange={(e) => setHall(e.target.value as HallCode)}
-              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
-              <option value="NK1">NK1 மண்டபம் (பெரிய மண்டபம்)</option>
-              <option value="NK2">NK2 மண்டபம் (நவீன மண்டபம்)</option>
-            </Select>
+              <option value="NK1">NK1 மண்டபம்</option>
+              <option value="NK2">NK2 மண்டபம்</option>
+            </select>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
               முன்பதிவு நிலை
             </label>
-            <Select
+            <select
               value={bookingStatus}
               onChange={(e) => setBookingStatus(e.target.value as BookingStatus)}
-              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               <option value="Pending">நிலுவையில் உள்ளது (Pending)</option>
               <option value="Confirmed">உறுதிப்படுத்தப்பட்டது (Confirmed)</option>
@@ -405,144 +515,16 @@ export function TamilBookingFormModal({
               {editingBooking && (
                 <option value="Cancelled">ரத்து செய்யப்பட்டது (Cancelled)</option>
               )}
-            </Select>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              நிகழ்வு திகதி <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="date"
-              min={!editingBooking ? getTodayISO() : undefined}
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              நிகழ்வு நேரம் <span className="text-rose-500">*</span>
-            </label>
-            <Select
-              value={eventTime}
-              onChange={(e) => setEventTime(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
-            >
-              {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
-                <option key={slot.value} value={slot.value}>
-                  {slot.tamilLabel}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              விருந்தினர் எண்ணிக்கை <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={guestCount}
-              onChange={(e) => setGuestCount(sanitizeNumericInput(e.target.value))}
-              placeholder="உதாரணம்: 500"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
-            />
+            </select>
           </div>
         </div>
 
-        {/* Dynamic Event-Specific Tamil Fields */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-          <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
-            நிகழ்வு சிறப்பு விவரங்கள்
-          </h4>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {activeConfig.fields.map((field) => (
-              <div key={field.key}>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  {field.tamilLabel}{" "}
-                  {field.required && <span className="text-rose-500">*</span>}
-                </label>
-                {field.type === "textarea" ? (
-                  <textarea
-                    rows={2}
-                    value={eventDetails[field.key] ?? ""}
-                    onChange={(e) =>
-                      setEventDetails((prev) => ({
-                        ...prev,
-                        [field.key]: e.target.value,
-                      }))
-                    }
-                    placeholder={field.tamilPlaceholder}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
-                  />
-                ) : (
-                  <input
-                    type={field.type === "number" ? "number" : "text"}
-                    value={eventDetails[field.key] ?? ""}
-                    onChange={(e) =>
-                      setEventDetails((prev) => ({
-                        ...prev,
-                        [field.key]: e.target.value,
-                      }))
-                    }
-                    placeholder={field.tamilPlaceholder}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-
-
-        {/* Contact & Total Amount */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              தொடர்பு விவரங்கள் (இலங்கை எண்) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="tel"
-              inputMode="tel"
-              value={contactInfo}
-              onChange={(e) => setContactInfo(sanitizePhoneInput(e.target.value))}
-              placeholder="077 123 4567 / +94 77 123 4567"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              மொத்த முன்பதிவு தொகை (LKR) <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-slate-500">
-                LKR
-              </span>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={totalAmount}
-                onChange={(e) =>
-                  setTotalAmount(sanitizeNumericInput(e.target.value))
-                }
-                placeholder="450000"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-12 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Customer Linking (Search by phone before adding new) */}
+        {/* 2. Customer / Applicant Selection */}
         {!editingBooking && (
-          <div className="rounded-2xl border border-slate-200 p-4">
+          <div className="rounded-xl border border-slate-200 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-bold text-[#0F2942]">
-                வாடிக்கையாளர் இணைப்பு
+                விண்ணப்பதாரி / வாடிக்கையாளர் விவரம்
               </h4>
               <div className="flex gap-2">
                 <button
@@ -572,7 +554,7 @@ export function TamilBookingFormModal({
             </div>
 
             {customerMode === "existing" ? (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
@@ -583,16 +565,16 @@ export function TamilBookingFormModal({
                       setPhoneQuery(sanitizePhoneInput(e.target.value))
                     }
                     placeholder="இலங்கை தொலைபேசி எண்ணால் தேடவும் (உதாரணம்: 077 451 2290)..."
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
-                <div className="max-h-40 space-y-1.5 overflow-y-auto py-0.5">
+                <div className="max-h-32 space-y-1.5 overflow-y-auto">
                   {searchingCustomers ? (
-                    <p className="py-2 text-xs text-slate-500">
-                      வாடிக்கையாளர்கள் தேடப்படுகிறார்கள்...
+                    <p className="py-1 text-xs text-slate-500">
+                      தேடப்படுகிறது...
                     </p>
                   ) : matchingCustomers.length === 0 ? (
-                    <p className="py-2 text-xs text-slate-500">
+                    <p className="py-1 text-xs text-slate-500">
                       பொருந்தும் வாடிக்கையாளர் இல்லை. புதிய வாடிக்கையாளராகச் சேர்க்கவும்.
                     </p>
                   ) : (
@@ -604,9 +586,14 @@ export function TamilBookingFormModal({
                           type="button"
                           onClick={() => {
                             setSelectedCustomerId(c.id);
-                            if (!contactInfo) setContactInfo(c.phone1);
+                            setContactInfo(c.phone1);
+                            setDetail("applicantName", c.fullName);
+                            setDetail("applicantAddress", c.address);
+                            setDetail("phone1", c.phone1);
+                            setDetail("contactName1", c.fullName);
+                            if (c.phone2) setDetail("phone2", c.phone2);
                           }}
-                          className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                          className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                             selected
                               ? "border-[#0F2942] bg-[#0F2942]/5 text-[#0F2942]"
                               : "border-slate-200 bg-white hover:bg-slate-50"
@@ -615,8 +602,7 @@ export function TamilBookingFormModal({
                           <div>
                             <p className="font-semibold">{c.fullName}</p>
                             <p className="text-[11px] text-slate-500">
-                              {c.phone1}
-                              {c.phone2 ? ` / ${c.phone2}` : ""} &bull; {c.address}
+                              {c.phone1} &bull; {c.address}
                             </p>
                           </div>
                           {selected && (
@@ -632,21 +618,24 @@ export function TamilBookingFormModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    வாடிக்கையாளர் முழுப் பெயர் <span className="text-rose-500">*</span>
+                    விண்ணப்பதாரியின் பெயர்
                   </label>
                   <input
                     type="text"
                     value={newCustomer.fullName}
-                    onChange={(e) =>
-                      setNewCustomer((p) => ({ ...p, fullName: e.target.value }))
-                    }
-                    placeholder="முழுப் பெயரை உள்ளிடவும்"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewCustomer((p) => ({ ...p, fullName: val }));
+                      setDetail("applicantName", val);
+                      setDetail("contactName1", val);
+                    }}
+                    placeholder="முழுப் பெயர்"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    தொலைபேசி எண் 1 (இலங்கை எண்) <span className="text-rose-500">*</span>
+                    தொலைபேசி இல (1)
                   </label>
                   <input
                     type="tel"
@@ -655,28 +644,28 @@ export function TamilBookingFormModal({
                     onChange={(e) => {
                       const val = sanitizePhoneInput(e.target.value);
                       setNewCustomer((p) => ({ ...p, phone1: val }));
-                      if (!contactInfo) setContactInfo(val);
+                      setContactInfo(val);
+                      setDetail("phone1", val);
                     }}
                     placeholder="077 451 2290"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    தொலைபேசி எண் 2 (விருப்பம்)
+                    தொலைபேசி இல (2)
                   </label>
                   <input
                     type="tel"
                     inputMode="tel"
                     value={newCustomer.phone2}
-                    onChange={(e) =>
-                      setNewCustomer((p) => ({
-                        ...p,
-                        phone2: sanitizePhoneInput(e.target.value),
-                      }))
-                    }
+                    onChange={(e) => {
+                      const val = sanitizePhoneInput(e.target.value);
+                      setNewCustomer((p) => ({ ...p, phone2: val }));
+                      setDetail("phone2", val);
+                    }}
                     placeholder="021 222 4410"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -686,11 +675,13 @@ export function TamilBookingFormModal({
                   <input
                     type="text"
                     value={newCustomer.address}
-                    onChange={(e) =>
-                      setNewCustomer((p) => ({ ...p, address: e.target.value }))
-                    }
-                    placeholder="வீட்டு முகவரியை உள்ளிடவும்"
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewCustomer((p) => ({ ...p, address: val }));
+                      setDetail("applicantAddress", val);
+                    }}
+                    placeholder="முழு முகவரி"
+                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
               </div>
@@ -698,32 +689,727 @@ export function TamilBookingFormModal({
           </div>
         )}
 
-        {/* Special Requirements */}
+        {/* 3. Wedding Form vs Other Events Form */}
+        {isWedding ? (
+          <div className="space-y-4">
+            {/* Additional Contacts (2 & 3) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                மேலதிக தொடர்பு எண்கள் (தொலைபேசி 2 &amp; 3)
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    தொலைபேசி இல (2)
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={eventDetails.phone2 ?? ""}
+                    onChange={(e) =>
+                      setDetail("phone2", sanitizePhoneInput(e.target.value))
+                    }
+                    placeholder="077 ..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    பெயர் (2)
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.contactName2 ?? ""}
+                    onChange={(e) => setDetail("contactName2", e.target.value)}
+                    placeholder="தொடர்பு நபர் 2"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    தொலைபேசி இல (3)
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={eventDetails.phone3 ?? ""}
+                    onChange={(e) =>
+                      setDetail("phone3", sanitizePhoneInput(e.target.value))
+                    }
+                    placeholder="077 ..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    பெயர் (3)
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.contactName3 ?? ""}
+                    onChange={(e) => setDetail("contactName3", e.target.value)}
+                    placeholder="தொடர்பு நபர் 3"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Groom & Bride Details */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                மணமகன் &amp; மணமகள் விவரங்கள்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    மணமகன் பெயர் (மகன்)
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.groomName ?? ""}
+                    onChange={(e) => setDetail("groomName", e.target.value)}
+                    placeholder="மணமகனின் முழுப் பெயர்"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    வரும் நேரம்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.groomArrivalTime ?? ""}
+                    onChange={(e) =>
+                      setDetail("groomArrivalTime", e.target.value)
+                    }
+                    placeholder="உதாரணம்: காலை 08:30 AM"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    மணமகன் முகவரி
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.groomAddress ?? ""}
+                    onChange={(e) => setDetail("groomAddress", e.target.value)}
+                    placeholder="மணமகனின் முகவரி"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    மணமகள் பெயர் (மகள்)
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.brideName ?? ""}
+                    onChange={(e) => setDetail("brideName", e.target.value)}
+                    placeholder="மணமகளின் முழுப் பெயர்"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    மணமகள் முகவரி
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.brideAddress ?? ""}
+                    onChange={(e) => setDetail("brideAddress", e.target.value)}
+                    placeholder="மணமகளின் முகவரி"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Schedule, AC & Dining Times */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                திகதி &amp; நேர விவரங்கள்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    நடைபெறும் திகதி
+                  </label>
+                  <input
+                    type="date"
+                    min={!editingBooking ? getTodayISO() : undefined}
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    நிகழ்வு நேரம்
+                  </label>
+                  <select
+                    value={eventTime}
+                    onChange={(e) => setEventTime(e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  >
+                    {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
+                      <option key={slot.value} value={slot.value}>
+                        {slot.tamilLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    முகூர்த்த நேரம்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.muhurthamTime ?? ""}
+                    onChange={(e) => setDetail("muhurthamTime", e.target.value)}
+                    placeholder="09:00 AM - 10:30 AM"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    5Hours AC நேரம்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.acHoursTime ?? ""}
+                    onChange={(e) => setDetail("acHoursTime", e.target.value)}
+                    placeholder="09:00 AM - 02:00 PM"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    மதிய போசனம் ஆரம்பிக்கும் நேரம்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.lunchStartTime ?? ""}
+                    onChange={(e) =>
+                      setDetail("lunchStartTime", e.target.value)
+                    }
+                    placeholder="12:00 PM"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    விருந்தினர்களின் தொகை
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={guestCount}
+                    onChange={(e) =>
+                      setGuestCount(sanitizeNumericInput(e.target.value))
+                    }
+                    placeholder="500"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Box 1: Hall Services (மண்டப வசதிகள்) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                மண்டப வசதிகள்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    விளக்கு தேவைப்படின்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.lampRequired ?? ""}
+                    onChange={(e) => setDetail("lampRequired", e.target.value)}
+                    placeholder="ஆம் / இல்லை"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    மேலதிக மாலை தேவைப்படின்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.extraGarland ?? ""}
+                    onChange={(e) => setDetail("extraGarland", e.target.value)}
+                    placeholder="எண்ணிக்கை / விபரம்"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    பூக்கொட்டுதல்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.flowerShower ?? ""}
+                    onChange={(e) => setDetail("flowerShower", e.target.value)}
+                    placeholder="ஆம் / இல்லை"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    தவில் கொண்டுவரின்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.thavilOption ?? ""}
+                    onChange={(e) => setDetail("thavilOption", e.target.value)}
+                    placeholder="வெளி தவில் விபரம்"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    NK தவில்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.nkThavil ?? ""}
+                    onChange={(e) => setDetail("nkThavil", e.target.value)}
+                    placeholder="ஆம் / இல்லை"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Box 2: Manavarai & Decor (மணவறை & அலங்காரம்) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                மணவறை &amp; அலங்காரம்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    மேலதிக மணவறை (Natural / Artificial)
+                  </label>
+                  <select
+                    value={eventDetails.externalManavaraiType ?? ""}
+                    onChange={(e) =>
+                      setDetail("externalManavaraiType", e.target.value)
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  >
+                    <option value="">தேவையில்லை</option>
+                    <option value="Natural">Natural</option>
+                    <option value="Artificial">Artificial</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    மணவறை செய்பவரின் பெயர்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.manavaraiMakerName ?? ""}
+                    onChange={(e) =>
+                      setDetail("manavaraiMakerName", e.target.value)
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    மணவறை செய்பவர் TP
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={eventDetails.manavaraiMakerPhone ?? ""}
+                    onChange={(e) =>
+                      setDetail(
+                        "manavaraiMakerPhone",
+                        sanitizePhoneInput(e.target.value)
+                      )
+                    }
+                    placeholder="077 ..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    NK மணவறை அலங்காரம்
+                  </label>
+                  <select
+                    value={eventDetails.nkManavaraiDecorType ?? ""}
+                    onChange={(e) =>
+                      setDetail("nkManavaraiDecorType", e.target.value)
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  >
+                    <option value="">தேவையில்லை</option>
+                    <option value="Natural">Natural</option>
+                    <option value="Artificial">Artificial</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    அலங்காரம் செய்பவர் TP
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={eventDetails.decoratorPhone ?? ""}
+                    onChange={(e) =>
+                      setDetail(
+                        "decoratorPhone",
+                        sanitizePhoneInput(e.target.value)
+                      )
+                    }
+                    placeholder="077 ..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Box 3: Video Details (வீடியோ விவரங்கள்) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                வீடியோ விவரங்கள்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    வீடியோ பெயர்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.videoName ?? ""}
+                    onChange={(e) => setDetail("videoName", e.target.value)}
+                    placeholder="வீடியோ ஸ்டுடியோ / பதிவாளர் பெயர்"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    வீடியோ TP
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={eventDetails.videoPhone ?? ""}
+                    onChange={(e) =>
+                      setDetail(
+                        "videoPhone",
+                        sanitizePhoneInput(e.target.value)
+                      )
+                    }
+                    placeholder="077 ..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Box 4: Feast Details (விருந்து விவரங்கள்) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                விருந்து விவரங்கள்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    சம்பல் வகை
+                  </label>
+                  <select
+                    value={eventDetails.sambalChoice ?? ""}
+                    onChange={(e) => setDetail("sambalChoice", e.target.value)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  >
+                    <option value="">தேர்ந்தெடுக்கவும் (விருப்பம்)</option>
+                    {SAMBAL_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    பன்னீர்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.paneer ?? ""}
+                    onChange={(e) => setDetail("paneer", e.target.value)}
+                    placeholder="ஆம் / அளவு"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    மேலதிக கறி / விருந்தின் மாற்றங்கள்
+                  </label>
+                  <input
+                    type="text"
+                    value={eventDetails.extraCurry ?? ""}
+                    onChange={(e) => setDetail("extraCurry", e.target.value)}
+                    placeholder="மேலதிக கறி விவரங்கள்..."
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Gurukkal Section — ONLY for Hindu Wedding */}
+            {isHinduWedding && (
+              <div className="rounded-xl border border-[#e6d3a3] bg-[#faf6ec]/70 p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-[#0F2942]">
+                    குருக்கள் விவரங்கள் (இந்து திருமணம் மட்டும் - விருப்பம்)
+                  </h4>
+                  <span className="text-[11px] text-slate-500">
+                    இப்போது அல்லது பின்னர் சேர்க்கலாம்
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                      குருக்களின் பெயர்
+                    </label>
+                    <input
+                      type="text"
+                      value={eventDetails.gurukkalName ?? ""}
+                      onChange={(e) =>
+                        setDetail("gurukkalName", e.target.value)
+                      }
+                      placeholder="குருக்களின் பெயர்"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                      குருக்கள் TP NO
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={eventDetails.gurukkalPhone ?? ""}
+                      onChange={(e) =>
+                        setDetail(
+                          "gurukkalPhone",
+                          sanitizePhoneInput(e.target.value)
+                        )
+                      }
+                      placeholder="077 ..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                      உதவியாளர் பெயர்
+                    </label>
+                    <input
+                      type="text"
+                      value={eventDetails.assistantName ?? ""}
+                      onChange={(e) =>
+                        setDetail("assistantName", e.target.value)
+                      }
+                      placeholder="உதவியாளர் பெயர்"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                      உதவியாளர் TP NO
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={eventDetails.assistantPhone ?? ""}
+                      onChange={(e) =>
+                        setDetail(
+                          "assistantPhone",
+                          sanitizePhoneInput(e.target.value)
+                        )
+                      }
+                      placeholder="077 ..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Non-Wedding Event Forms (Birthday, Puberty, Other, Special) */
+          <div className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
+                நிகழ்வு விவரங்கள்
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {activeConfig.fields.map((field) => (
+                  <div key={field.key}>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      {field.tamilLabel}
+                    </label>
+                    <input
+                      type={field.type === "number" ? "text" : "text"}
+                      inputMode={field.type === "number" ? "numeric" : "text"}
+                      value={eventDetails[field.key] ?? ""}
+                      onChange={(e) =>
+                        setDetail(
+                          field.key,
+                          field.type === "number"
+                            ? sanitizeNumericInput(e.target.value)
+                            : e.target.value
+                        )
+                      }
+                      placeholder={field.tamilPlaceholder}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  நிகழ்வு திகதி
+                </label>
+                <input
+                  type="date"
+                  min={!editingBooking ? getTodayISO() : undefined}
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  நிகழ்வு நேரம்
+                </label>
+                <select
+                  value={eventTime}
+                  onChange={(e) => setEventTime(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                >
+                  {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
+                    <option key={slot.value} value={slot.value}>
+                      {slot.tamilLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  விருந்தினர் எண்ணிக்கை
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={guestCount}
+                  onChange={(e) =>
+                    setGuestCount(sanitizeNumericInput(e.target.value))
+                  }
+                  placeholder="300"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 4. Primary Contact, Special Requirements & Total Amount (at Bottom) */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              முதன்மை தொடர்பு எண் (இலங்கை எண்)
+            </label>
+            <input
+              type="tel"
+              inputMode="tel"
+              value={contactInfo}
+              onChange={(e) =>
+                setContactInfo(sanitizePhoneInput(e.target.value))
+              }
+              placeholder="077 451 2290"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              மொத்த முன்பதிவு தொகை (LKR)
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-slate-500">
+                LKR
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={totalAmount}
+                onChange={(e) =>
+                  setTotalAmount(sanitizeNumericInput(e.target.value))
+                }
+                placeholder="450000"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-12 text-sm tabular-nums"
+              />
+            </div>
+          </div>
+        </div>
+
         <div>
-          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-            சிறப்பு தேவைகள் / மேலதிக குறிப்புகள்
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
+            சிறப்பு தேவைகள் / குறிப்புகள்
           </label>
           <textarea
-            rows={3}
+            rows={2}
             value={specialRequirements}
             onChange={(e) => setSpecialRequirements(e.target.value)}
-            placeholder="மேடை அலங்காரம், உணவு ஏற்பாடு, ஒலி-ஒளி அமைப்பு அல்லது பிற சிறப்புத் தேவைகளைக் குறிப்பிடவும்..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
+            placeholder="மேலதிக குறிப்புகள்..."
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
           />
         </div>
 
         {/* Actions */}
-        <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>
-            ரத்து செய்
-          </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting
-              ? "சேமிக்கப்படுகிறது..."
-              : editingBooking
-                ? "மாற்றங்களைச் சேமி"
-                : "முன்பதிவை உறுதிப்படுத்து"}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handlePrintCurrentForm("print")}
+            >
+              <Printer className="h-4 w-4 text-[#0F2942]" />
+              Print
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handlePrintCurrentForm("download")}
+            >
+              <Download className="h-4 w-4 text-[#0F2942]" />
+              PDF பதிவிறக்கம்
+            </Button>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <Button type="button" variant="outline" onClick={onClose}>
+              ரத்து செய்
+            </Button>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              {submitting
+                ? "சேமிக்கப்படுகிறது..."
+                : editingBooking
+                  ? "மாற்றங்களைச் சேமி"
+                  : "முன்பதிவை உறுதிப்படுத்து"}
+            </Button>
+          </div>
         </div>
       </form>
     </Modal>

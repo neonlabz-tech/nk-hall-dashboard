@@ -91,8 +91,12 @@ export async function POST(request: Request) {
     return response;
   } catch (err) {
     console.error("Login error:", err);
+    const detail =
+      process.env.NODE_ENV !== "production" && err instanceof Error
+        ? ` (${err.message})`
+        : "";
     return NextResponse.json(
-      { error: "Authentication failed. Please try again." },
+      { error: `Authentication failed. Please try again.${detail}` },
       { status: 500 }
     );
   }

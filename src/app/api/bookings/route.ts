@@ -85,22 +85,17 @@ export async function POST(request: Request) {
       bookingStatus?: BookingStatus;
     };
 
-    if (
-      !body.eventType ||
-      !body.hall ||
-      !body.eventDate ||
-      !body.eventTime ||
-      !body.contactInfo
-    ) {
+    if (!body.eventDate) {
       return NextResponse.json(
-        { error: "தயவுசெய்து அனைத்து கட்டாய விவரங்களையும் பூர்த்தி செய்யவும்." },
+        { error: "தயவுசெய்து நிகழ்வு திகதியைத் தேர்ந்தெடுக்கவும்." },
         { status: 400 }
       );
     }
 
-    if (body.hall !== "NK1" && body.hall !== "NK2") {
-      return NextResponse.json({ error: "Invalid hall." }, { status: 400 });
-    }
+    const hall: HallCode = body.hall === "NK2" ? "NK2" : "NK1";
+    const eventType: EventTypeKey = body.eventType || "Hindu Wedding";
+    const eventTime = body.eventTime || "09:00 AM - 04:00 PM";
+    const contactInfo = (body.contactInfo || "").trim();
 
     if (body.eventDate < getTodayISO()) {
       return NextResponse.json(
@@ -112,7 +107,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!isValidPhone(body.contactInfo)) {
+    if (contactInfo && !isValidPhone(contactInfo)) {
       return NextResponse.json(
         {
           error:
@@ -122,44 +117,41 @@ export async function POST(request: Request) {
       );
     }
 
-    const totalAmount = Number(body.totalAmount);
-    if (Number.isNaN(totalAmount) || totalAmount <= 0) {
-      return NextResponse.json(
-        { error: "சரியான மொத்த முன்பதிவு தொகையை உள்ளிடவும்." },
-        { status: 400 }
-      );
-    }
+    const totalAmount = Number(body.totalAmount) || 0;
 
     const cols = await getCollections();
 
     // Backend availability verification before saving
-    const availability = await checkHallAvailability(body.hall, body.eventDate);
+    const availability = await checkHallAvailability(hall, body.eventDate);
     if (!availability.available) {
       return NextResponse.json(
         {
-          error: `${body.hall} மண்டபம் ${body.eventDate} அன்று ஏற்கனவே முன்பதிவு செய்யப்பட்டுள்ளது (${availability.status}). வேறு திகதி அல்லது மண்டபத்தைத் தேர்ந்தெடுக்கவும்.`,
+          error: `${hall} மண்டபம் ${body.eventDate} அன்று ஏற்கனவே முன்பதிவு செய்யப்பட்டுள்ளது (${availability.status}). வேறு திகதி அல்லது மண்டபத்தைத் தேர்ந்தெடுக்கவும்.`,
         },
         { status: 409 }
       );
     }
 
-    // Link existing customer or create new customer
-    let customerId = body.customerId;
-    let customerName = "";
+    // Link existing customer or create new customer (optional for quick drafts)
+    let customerId = body.customerId || "WALK-IN";
+    let customerName =
+      body.eventDetails?.applicantName?.trim() ||
+      body.newCustomer?.fullName?.trim() ||
+      "Walk-in Customer";
 
-    if (customerId) {
-      const existing = await cols.customers.findOne({ id: customerId });
-      if (!existing) {
-        return NextResponse.json(
-          { error: "Selected customer not found." },
-          { status: 404 }
-        );
+    if (body.customerId) {
+      const existing = await cols.customers.findOne({ id: body.customerId });
+      if (existing) {
+        customerId = existing.id;
+        customerName = existing.fullName;
       }
-      customerName = existing.fullName;
-    } else if (body.newCustomer?.fullName && body.newCustomer?.phone1) {
-      if (!isValidPhone(body.newCustomer.phone1)) {
+    } else if (body.newCustomer?.fullName?.trim()) {
+      if (
+        body.newCustomer.phone1?.trim() &&
+        !isValidPhone(body.newCustomer.phone1)
+      ) {
         return NextResponse.json(
-          { error: "வாடிக்கையாளரின் முதன்மை தொலைபேசி எண் தவறானது (9-15 இலக்கங்கள்)." },
+          { error: "வாடிக்கையாளரின் முதன்மை தொலைபேசி எண் தவறானது (இலங்கை எண்)." },
           { status: 400 }
         );
       }
@@ -172,7 +164,10 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (!isValidAddress(body.newCustomer.address || "")) {
+      if (
+        body.newCustomer.address?.trim() &&
+        !isValidAddress(body.newCustomer.address)
+      ) {
         return NextResponse.json(
           { error: "தயவுசெய்து முழுமையான முகவரியை (குறைந்தது 5 எழுத்துக்கள்) உள்ளிடவும்." },
           { status: 400 }
@@ -180,10 +175,12 @@ export async function POST(request: Request) {
       }
 
       const allCustomers = await cols.customers.find({}).toArray();
-      const normalizedPhone = normalizePhone(body.newCustomer.phone1);
-      const existingByPhone = allCustomers.find(
-        (c) => normalizePhone(c.phone1) === normalizedPhone
-      );
+      const normalizedPhone = body.newCustomer.phone1?.trim()
+        ? normalizePhone(body.newCustomer.phone1)
+        : "";
+      const existingByPhone = normalizedPhone
+        ? allCustomers.find((c) => normalizePhone(c.phone1) === normalizedPhone)
+        : undefined;
 
       if (existingByPhone) {
         customerId = existingByPhone.id;
@@ -197,7 +194,7 @@ export async function POST(request: Request) {
           id: newCustId,
           fullName: body.newCustomer.fullName.trim(),
           address: body.newCustomer.address?.trim() || "-",
-          phone1: body.newCustomer.phone1.trim(),
+          phone1: body.newCustomer.phone1?.trim() || contactInfo || "-",
           phone2: body.newCustomer.phone2?.trim() || "",
           createdAt: getTodayISO(),
         };
@@ -205,11 +202,6 @@ export async function POST(request: Request) {
         customerId = createdCustomer.id;
         customerName = createdCustomer.fullName;
       }
-    } else {
-      return NextResponse.json(
-        { error: "வாடிக்கையாளர் விவரங்களைத் தேர்ந்தெடுக்கவும் அல்லது உள்ளிடவும்." },
-        { status: 400 }
-      );
     }
 
     const nowIso = new Date().toISOString();
@@ -230,20 +222,27 @@ export async function POST(request: Request) {
               body.eventDetails?.specialEventTitle ||
               `${customerName} - ${body.eventType}`);
 
+    // Persist ONLY non-empty eventDetails keys in MongoDB
+    const cleanedEventDetails: Record<string, string> = {};
+    for (const [k, v] of Object.entries(body.eventDetails || {})) {
+      const trimmed = typeof v === "string" ? v.trim() : "";
+      if (trimmed) cleanedEventDetails[k] = trimmed;
+    }
+
     const newBooking: Booking = {
       id: bookingId,
       customerId,
       customerName,
       eventName: derivedEventName,
-      eventType: body.eventType,
-      hall: body.hall,
+      eventType,
+      hall,
       bookingDate: getTodayISO(),
       eventDate: body.eventDate,
-      eventTime: body.eventTime,
-      guestCount: Number(body.guestCount) || 100,
-      contactInfo: body.contactInfo.trim(),
+      eventTime,
+      guestCount: Number(body.guestCount) || 0,
+      contactInfo,
       specialRequirements: body.specialRequirements?.trim() || "",
-      eventDetails: body.eventDetails || {},
+      eventDetails: cleanedEventDetails,
       totalAmount,
       totalPaid: 0,
       remainingBalance: totalAmount,
