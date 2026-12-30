@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PaginationBar, paginateItems } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
@@ -44,6 +45,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
   const [eventDate, setEventDate] = React.useState("");
   const [paymentStatus, setPaymentStatus] = React.useState("");
   const [bookingStatus, setBookingStatus] = React.useState("");
+  const [currentPage, setCurrentPage] = React.useState(1);
 
   // Modals & confirmations
   const [formOpen, setFormOpen] = React.useState(false);
@@ -57,6 +59,15 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<Booking | null>(null);
   const [actionLoading, setActionLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [search, eventType, hall, eventDate, paymentStatus, bookingStatus]);
+
+  const { paginatedItems: paginatedBookings, safePage } = React.useMemo(
+    () => paginateItems(bookings, currentPage),
+    [bookings, currentPage]
+  );
 
   const loadBookings = React.useCallback(async () => {
     setLoading(true);
@@ -269,7 +280,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                     </td>
                   </tr>
                 ) : (
-                  bookings.map((b) => (
+                  paginatedBookings.map((b) => (
                     <tr
                       key={b.id}
                       className="transition-colors hover:bg-slate-50/70"
@@ -413,6 +424,14 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               </tbody>
             </table>
           </div>
+          {!loading && (
+            <PaginationBar
+              currentPage={safePage}
+              totalItems={bookings.length}
+              itemLabel="bookings"
+              onPageChange={setCurrentPage}
+            />
+          )}
         </CardContent>
       </Card>
 

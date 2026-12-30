@@ -131,8 +131,8 @@ export function hasPageAccess(
   user: SessionUser,
   page: PagePermissionKey
 ): boolean {
-  if (page === "settings" && user.role !== "super_admin") {
-    return user.allowedPages.includes("settings");
+  if (page === "settings") {
+    return user.role === "super_admin";
   }
   return user.allowedPages.includes(page);
 }
@@ -152,6 +152,22 @@ export async function requireAuth(
     return { error: "Unauthorized. Please sign in.", status: 401 };
   }
   if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return {
+      error: "Forbidden. You do not have permission for this action.",
+      status: 403,
+    };
+  }
+  return { user };
+}
+
+export async function requirePageAccess(
+  page: PagePermissionKey
+): Promise<{ user: SessionUser } | { error: string; status: number }> {
+  const user = await getSessionUser();
+  if (!user) {
+    return { error: "Unauthorized. Please sign in.", status: 401 };
+  }
+  if (!hasPageAccess(user, page)) {
     return {
       error: "Forbidden. You do not have permission for this action.",
       status: 403,

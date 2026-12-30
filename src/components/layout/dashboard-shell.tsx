@@ -102,7 +102,9 @@ export function DashboardShell({
   );
   const adminNav = SIDEBAR_NAV_ITEMS.filter(
     (item) =>
-      item.section === "admin" && user.allowedPages.includes(item.key)
+      item.section === "admin" &&
+      item.roles.includes(user.role) &&
+      user.allowedPages.includes(item.key)
   );
 
   const currentPage = PAGE_TITLES[pathname] ?? {

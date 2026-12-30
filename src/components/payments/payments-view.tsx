@@ -6,10 +6,8 @@ import {
   ChevronDown,
   Edit3,
   Plus,
-  RotateCcw,
   Search,
   Trash2,
-  Wallet,
 } from "lucide-react";
 import { formatCurrency, formatDate, getTodayISO } from "@/lib/format";
 import { sanitizeNumericInput } from "@/lib/validation";
@@ -26,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
+import { PaginationBar, paginateItems } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
@@ -56,7 +55,6 @@ export function PaymentsView({
   const [bookingIdFilter, setBookingIdFilter] = React.useState("");
   const [customerNameFilter, setCustomerNameFilter] = React.useState("");
   const [bookingDateFilter, setBookingDateFilter] = React.useState("");
-  const [paymentDateFilter, setPaymentDateFilter] = React.useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = React.useState("");
 
   // Add / Edit modal
@@ -88,7 +86,6 @@ export function PaymentsView({
       if (customerNameFilter.trim())
         params.set("customerName", customerNameFilter.trim());
       if (bookingDateFilter) params.set("bookingDate", bookingDateFilter);
-      if (paymentDateFilter) params.set("paymentDate", paymentDateFilter);
       if (paymentStatusFilter) params.set("paymentStatus", paymentStatusFilter);
 
       const res = await fetch(`/api/payments?${params.toString()}`);
@@ -106,7 +103,6 @@ export function PaymentsView({
     bookingIdFilter,
     customerNameFilter,
     bookingDateFilter,
-    paymentDateFilter,
     paymentStatusFilter,
   ]);
 
@@ -120,6 +116,7 @@ export function PaymentsView({
   }, [loadPayments, initialPayments.length]);
 
   const selectedBooking = bookings.find((b) => b.id === selectedBookingId);
+  const [currentPage, setCurrentPage] = React.useState(1);
   const [bookingDropdownOpen, setBookingDropdownOpen] = React.useState(false);
   const [bookingSearch, setBookingSearch] = React.useState("");
   const bookingDropdownRef = React.useRef<HTMLDivElement>(null);
@@ -159,6 +156,20 @@ export function PaymentsView({
     );
   }, [bookings, bookingSearch]);
 
+  const { paginatedItems: paginatedPayments, safePage } = React.useMemo(
+    () => paginateItems(payments, currentPage),
+    [payments, currentPage]
+  );
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    bookingIdFilter,
+    customerNameFilter,
+    bookingDateFilter,
+    paymentStatusFilter,
+  ]);
+
   function openAddModal() {
     setEditing(null);
     setFormError("");
@@ -169,11 +180,7 @@ export function PaymentsView({
     setSelectedBookingId(firstUnpaid?.id ?? "");
     setPaymentType("Half Payment");
     setPaymentMethod("Cash");
-    setPaymentAmount(
-      firstUnpaid
-        ? String(Math.round(firstUnpaid.remainingBalance / 2))
-        : ""
-    );
+    setPaymentAmount("");
     setPaymentDate(getTodayISO());
     setNotes("");
     setAuthorizedAdjustment(false);
@@ -188,7 +195,7 @@ export function PaymentsView({
     setSelectedBookingId(p.bookingId);
     setPaymentType(p.paymentType);
     setPaymentMethod(p.paymentMethod);
-    setPaymentAmount(String(p.paymentAmount));
+    setPaymentAmount("");
     setPaymentDate(p.paymentDate);
     setNotes(p.notes ?? "");
     setAuthorizedAdjustment(Boolean(p.authorizedAdjustment));
@@ -197,13 +204,11 @@ export function PaymentsView({
 
   function handlePaymentTypeChange(nextType: PaymentType) {
     setPaymentType(nextType);
-    if (!editing && selectedBooking) {
+    if (selectedBooking) {
       if (nextType === "Full Payment") {
         setPaymentAmount(String(selectedBooking.remainingBalance));
       } else {
-        setPaymentAmount(
-          String(Math.round(selectedBooking.remainingBalance / 2))
-        );
+        setPaymentAmount("");
       }
     }
   }
@@ -273,98 +278,68 @@ export function PaymentsView({
     }
   }
 
-  const totalCollectedFiltered = payments.reduce(
-    (sum, p) => sum + p.paymentAmount,
-    0
-  );
-
   return (
     <div className="space-y-5">
-      {/* Summary & Filters */}
+      {/* Filters & Action */}
       <Card>
-        <CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f1e1] text-[#8d6b20]">
-                <Wallet className="h-5 w-5" />
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={bookingIdFilter}
+                  onChange={(e) => setBookingIdFilter(e.target.value)}
+                  placeholder="Filter Booking ID"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                />
               </div>
-              <div>
-                <p className="text-xs text-slate-500">
-                  Filtered Recorded Collections ({payments.length} transactions)
-                </p>
-                <p className="text-lg font-bold text-[#0F2942]">
-                  {formatCurrency(totalCollectedFiltered)}
-                </p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setBookingIdFilter("");
-                  setCustomerNameFilter("");
-                  setBookingDateFilter("");
-                  setPaymentDateFilter("");
-                  setPaymentStatusFilter("");
-                }}
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={customerNameFilter}
+                  onChange={(e) => setCustomerNameFilter(e.target.value)}
+                  placeholder="Filter Customer Name"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#0F2942] focus-within:bg-white">
+                <span className="shrink-0 text-xs font-medium leading-none text-slate-500">
+                  Booking Date:
+                </span>
+                <input
+                  type="date"
+                  value={bookingDateFilter}
+                  onChange={(e) => setBookingDateFilter(e.target.value)}
+                  aria-label="Booking Date"
+                  className="h-full min-w-0 flex-1 bg-transparent text-xs leading-none text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <Select
+                value={paymentStatusFilter}
+                onChange={(e) => setPaymentStatusFilter(e.target.value)}
+                className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
               >
-                <RotateCcw className="h-4 w-4" />
-                Reset
-              </Button>
-              <Button variant="primary" onClick={openAddModal}>
-                <Plus className="h-4 w-4" />
-                Add Manual Payment
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={bookingIdFilter}
-                onChange={(e) => setBookingIdFilter(e.target.value)}
-                placeholder="Filter Booking ID"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
-              />
+                <option value="">All Payment Statuses</option>
+                <option value="Paid">Paid</option>
+                <option value="Partial">Partial</option>
+                <option value="Unpaid">Unpaid</option>
+              </Select>
             </div>
 
-            <input
-              type="text"
-              value={customerNameFilter}
-              onChange={(e) => setCustomerNameFilter(e.target.value)}
-              placeholder="Filter Customer Name"
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            />
-
-            <input
-              type="date"
-              value={bookingDateFilter}
-              onChange={(e) => setBookingDateFilter(e.target.value)}
-              title="Filter by Booking Date"
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            />
-
-            <input
-              type="date"
-              value={paymentDateFilter}
-              onChange={(e) => setPaymentDateFilter(e.target.value)}
-              title="Filter by Payment Date"
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            />
-
-            <Select
-              value={paymentStatusFilter}
-              onChange={(e) => setPaymentStatusFilter(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
+            <Button
+              variant="primary"
+              onClick={openAddModal}
+              className="h-9 shrink-0"
             >
-              <option value="">All Payment Statuses</option>
-              <option value="Paid">Paid</option>
-              <option value="Partial">Partial</option>
-              <option value="Unpaid">Unpaid</option>
-            </Select>
+              <Plus className="h-4 w-4" />
+              Add Manual Payment
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -408,7 +383,7 @@ export function PaymentsView({
                     </td>
                   </tr>
                 ) : (
-                  payments.map((p) => (
+                  paginatedPayments.map((p) => (
                     <tr
                       key={p.id}
                       className="transition-colors hover:bg-slate-50/70"
@@ -483,6 +458,15 @@ export function PaymentsView({
               </tbody>
             </table>
           </div>
+
+          {!loading && (
+            <PaginationBar
+              currentPage={safePage}
+              totalItems={payments.length}
+              itemLabel="transactions"
+              onPageChange={setCurrentPage}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -499,29 +483,36 @@ export function PaymentsView({
         size="lg"
       >
         <form onSubmit={handleSavePayment} className="space-y-4">
-          {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-              {formError}
-            </div>
-          )}
-
           <div className="relative" ref={bookingDropdownRef}>
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-              Select Booking <span className="text-rose-500">*</span>
+              {editing ? (
+                "Booking"
+              ) : (
+                <>
+                  Select Booking <span className="text-rose-500">*</span>
+                </>
+              )}
             </label>
-            <button
-              type="button"
-              disabled={Boolean(editing)}
-              onClick={() => setBookingDropdownOpen((prev) => !prev)}
-              className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-900 transition-colors hover:border-slate-300 disabled:cursor-not-allowed disabled:bg-slate-100 focus:border-[#0F2942] focus:outline-none cursor-pointer"
-            >
-              <span className="truncate">
+            {editing ? (
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm leading-snug text-slate-800">
                 {selectedBooking
-                  ? `${selectedBooking.id} - ${selectedBooking.customerName} (${selectedBooking.hall} | ${formatDate(selectedBooking.eventDate)} | Bal: ${formatCurrency(selectedBooking.remainingBalance)})`
-                  : "Choose a booking..."}
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            </button>
+                  ? `${selectedBooking.id} - ${selectedBooking.customerName} (${selectedBooking.hall} | ${formatDate(selectedBooking.eventDate)})`
+                  : selectedBookingId}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBookingDropdownOpen((prev) => !prev)}
+                className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-900 transition-colors hover:border-slate-300 focus:border-[#0F2942] focus:outline-none cursor-pointer"
+              >
+                <span className="truncate">
+                  {selectedBooking
+                    ? `${selectedBooking.id} - ${selectedBooking.customerName} (${selectedBooking.hall} | ${formatDate(selectedBooking.eventDate)} | Bal: ${formatCurrency(selectedBooking.remainingBalance)})`
+                    : "Choose a booking..."}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </button>
+            )}
 
             {bookingDropdownOpen && !editing && (
               <div className="absolute top-full left-0 z-30 mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
@@ -553,7 +544,7 @@ export function PaymentsView({
                             setPaymentAmount(
                               paymentType === "Full Payment"
                                 ? String(b.remainingBalance)
-                                : String(Math.round(b.remainingBalance / 2))
+                                : ""
                             );
                             setBookingDropdownOpen(false);
                           }}
@@ -646,7 +637,10 @@ export function PaymentsView({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Payment Amount (LKR) <span className="text-rose-500">*</span>
+                {editing
+                  ? "Add Remaining Payment (LKR)"
+                  : "Payment Amount (LKR)"}{" "}
+                {!editing && <span className="text-rose-500">*</span>}
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-slate-500">
@@ -655,17 +649,23 @@ export function PaymentsView({
                 <input
                   type="text"
                   inputMode="numeric"
-                  required
+                  required={!editing}
                   value={paymentAmount}
                   onChange={(e) =>
                     setPaymentAmount(sanitizeNumericInput(e.target.value))
                   }
-                  placeholder="Enter custom or full amount"
+                  placeholder={
+                    selectedBooking
+                      ? `Remaining: ${selectedBooking.remainingBalance}`
+                      : "Enter custom or full amount"
+                  }
                   className="h-10 w-full rounded-xl border border-slate-200 pr-3 pl-12 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                 />
               </div>
               <p className="mt-1 text-[11px] text-slate-500">
-                Numbers only (LKR). Custom amounts are allowed for Half Payment.
+                {editing
+                  ? "Entered amount will be added to the existing paid amount."
+                  : "Numbers only (LKR). Custom amounts are allowed for Half Payment."}
               </p>
             </div>
 
@@ -709,6 +709,12 @@ export function PaymentsView({
                 remaining balance)
               </span>
             </label>
+          )}
+
+          {formError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              {formError}
+            </div>
           )}
 
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">

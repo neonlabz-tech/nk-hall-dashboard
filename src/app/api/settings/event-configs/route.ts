@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
+import { requireAuth, requirePageAccess } from "@/lib/auth";
 import { appendActivityLog, readDb, writeDb } from "@/lib/db";
 import type { EventCategoryConfig } from "@/types";
 
@@ -14,7 +14,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAuth(["super_admin"]);
+  const auth = await requirePageAccess("settings");
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

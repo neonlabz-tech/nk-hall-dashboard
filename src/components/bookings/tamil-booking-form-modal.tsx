@@ -63,7 +63,7 @@ export function TamilBookingFormModal({
     editingBooking?.eventTime ?? EVENT_TIME_SLOTS_TAMIL[1].value
   );
   const [guestCount, setGuestCount] = React.useState(
-    String(editingBooking?.guestCount ?? 300)
+    editingBooking ? String(editingBooking.guestCount) : ""
   );
   const [contactInfo, setContactInfo] = React.useState(
     editingBooking?.contactInfo ?? ""
@@ -72,7 +72,7 @@ export function TamilBookingFormModal({
     editingBooking?.specialRequirements ?? ""
   );
   const [totalAmount, setTotalAmount] = React.useState(
-    String(editingBooking?.totalAmount ?? 450000)
+    editingBooking ? String(editingBooking.totalAmount) : ""
   );
   const [bookingStatus, setBookingStatus] = React.useState<BookingStatus>(
     editingBooking?.bookingStatus ?? "Pending"
@@ -125,11 +125,10 @@ export function TamilBookingFormModal({
       setHall(initialHall);
       setEventDate(initialDate || getTodayISO());
       setEventTime(EVENT_TIME_SLOTS_TAMIL[1].value);
-      setGuestCount("300");
+      setGuestCount("");
       setContactInfo("");
       setSpecialRequirements("");
-      const cfg = configs.find((c) => c.eventType === initialEventType);
-      setTotalAmount(String(cfg?.defaultBasePrice ?? 350000));
+      setTotalAmount("");
       setBookingStatus("Pending");
       setEventDetails({});
       setSelectedCustomerId("");
@@ -137,14 +136,6 @@ export function TamilBookingFormModal({
       setPhoneQuery("");
     }
   }, [open, editingBooking, initialEventType, initialHall, initialDate, configs]);
-
-  React.useEffect(() => {
-    if (!open || editingBooking) return;
-    const cfg = configs.find((c) => c.eventType === eventType);
-    if (cfg) {
-      setTotalAmount(String(cfg.defaultBasePrice));
-    }
-  }, [eventType, open, editingBooking, configs]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -447,14 +438,15 @@ export function TamilBookingFormModal({
               inputMode="numeric"
               value={guestCount}
               onChange={(e) => setGuestCount(sanitizeNumericInput(e.target.value))}
-              placeholder="உதாரணம்: 500"
+              placeholder="உதாரணம்: 300"
               className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
             />
           </div>
         </div>
 
         {/* Dynamic Event-Specific Tamil Fields */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+        {activeConfig.fields.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
           <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
             நிகழ்வு சிறப்பு விவரங்கள்
           </h4>
@@ -496,8 +488,7 @@ export function TamilBookingFormModal({
             ))}
           </div>
         </div>
-
-
+        )}
 
         {/* Contact & Total Amount */}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -530,7 +521,11 @@ export function TamilBookingFormModal({
                 onChange={(e) =>
                   setTotalAmount(sanitizeNumericInput(e.target.value))
                 }
-                placeholder="450000"
+                placeholder={
+                  activeConfig?.defaultBasePrice
+                    ? `உதாரணம்: ${activeConfig.defaultBasePrice}`
+                    : "உதாரணம்: 450000"
+                }
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-12 text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-[#0F2942] focus:outline-none"
               />
             </div>

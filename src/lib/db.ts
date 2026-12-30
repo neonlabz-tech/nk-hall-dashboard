@@ -42,9 +42,13 @@ async function getMongoDb(): Promise<Db> {
   if (!globalThis.__nkMongoClientPromise) {
     const client = new MongoClient(getMongoUri(), {
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 10000,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
     });
-    globalThis.__nkMongoClientPromise = client.connect();
+    globalThis.__nkMongoClientPromise = client.connect().catch((err) => {
+      globalThis.__nkMongoClientPromise = undefined;
+      throw err;
+    });
   }
   const client = await globalThis.__nkMongoClientPromise;
   return client.db(DB_NAME);

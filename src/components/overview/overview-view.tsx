@@ -157,7 +157,8 @@ export function OverviewView() {
         }
         return true;
       })
-      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+      .slice(0, 5);
   }, [bookings, todayIso, hallFilter, statusFilter, search]);
 
   return (
