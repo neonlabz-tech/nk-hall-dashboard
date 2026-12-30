@@ -5,6 +5,7 @@ import {
   Calendar,
   Clock,
   CreditCard,
+  Download,
   MapPin,
   Phone,
   Printer,
@@ -166,6 +167,22 @@ export function BookingDetailsModal({
                 {booking.paymentStatus}
               </Badge>
               <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  printNKApplicationForm({
+                    booking,
+                    customer,
+                    payments,
+                    includeGurukkalPage: isHindu,
+                    mode: "print",
+                  })
+                }
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print
+              </Button>
+              <Button
                 variant="primary"
                 size="sm"
                 onClick={() =>
@@ -174,11 +191,12 @@ export function BookingDetailsModal({
                     customer,
                     payments,
                     includeGurukkalPage: isHindu,
+                    mode: "download",
                   })
                 }
               >
-                <Printer className="h-3.5 w-3.5" />
-                Print / PDF Form
+                <Download className="h-3.5 w-3.5" />
+                Download PDF
               </Button>
             </div>
           </div>

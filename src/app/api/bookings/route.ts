@@ -10,7 +10,14 @@ import {
 } from "@/lib/db";
 import { getTodayISO } from "@/lib/format";
 import { isValidAddress, isValidPhone, normalizePhone } from "@/lib/validation";
-import type { Booking, BookingStatus, EventTypeKey, HallCode } from "@/types";
+import type {
+  Booking,
+  BookingStatus,
+  EventTypeKey,
+  HallCode,
+  PaymentMethod,
+  PaymentRecord,
+} from "@/types";
 
 export async function GET(request: Request) {
   const auth = await requireAuth();
@@ -82,6 +89,8 @@ export async function POST(request: Request) {
       specialRequirements?: string;
       eventDetails: Record<string, string>;
       totalAmount: number;
+      advanceAmount?: number;
+      paymentMethod?: PaymentMethod;
       bookingStatus?: BookingStatus;
     };
 
@@ -118,6 +127,8 @@ export async function POST(request: Request) {
     }
 
     const totalAmount = Number(body.totalAmount) || 0;
+    const advanceAmount = Math.max(0, Number(body.advanceAmount) || 0);
+    const paymentMethod: PaymentMethod = body.paymentMethod || "Cash";
 
     const cols = await getCollections();
 
@@ -216,11 +227,12 @@ export async function POST(request: Request) {
         ? `${body.eventDetails.brideName} & ${body.eventDetails.groomName}`
         : body.eventDetails?.birthdayPersonName
           ? `${body.eventDetails.birthdayPersonName} பிறந்தநாள் விழா`
-          : body.eventDetails?.functionPersonName
-            ? `${body.eventDetails.functionPersonName} பூப்புனித நீராட்டு விழா`
+          : body.eventDetails?.daughterName ||
+              body.eventDetails?.functionPersonName
+            ? `${body.eventDetails.daughterName || body.eventDetails.functionPersonName} பூப்புனித நீராட்டு விழா`
             : body.eventDetails?.customEventTitle ||
               body.eventDetails?.specialEventTitle ||
-              `${customerName} - ${body.eventType}`);
+              `${customerName} - ${eventType}`);
 
     // Persist ONLY non-empty eventDetails keys in MongoDB
     const cleanedEventDetails: Record<string, string> = {};
@@ -228,6 +240,9 @@ export async function POST(request: Request) {
       const trimmed = typeof v === "string" ? v.trim() : "";
       if (trimmed) cleanedEventDetails[k] = trimmed;
     }
+
+    const initialPaid = advanceAmount;
+    const initialRemaining = Math.max(0, totalAmount - initialPaid);
 
     const newBooking: Booking = {
       id: bookingId,
@@ -244,9 +259,9 @@ export async function POST(request: Request) {
       specialRequirements: body.specialRequirements?.trim() || "",
       eventDetails: cleanedEventDetails,
       totalAmount,
-      totalPaid: 0,
-      remainingBalance: totalAmount,
-      paymentStatus: calculatePaymentStatus(totalAmount, 0),
+      totalPaid: initialPaid,
+      remainingBalance: initialRemaining,
+      paymentStatus: calculatePaymentStatus(totalAmount, initialPaid),
       bookingStatus: body.bookingStatus || "Pending",
       createdBy: auth.user.name,
       createdAt: nowIso,
@@ -254,6 +269,40 @@ export async function POST(request: Request) {
     };
 
     await cols.bookings.insertOne(newBooking);
+
+    if (initialPaid > 0) {
+      const existingPaymentIds = (
+        await cols.payments.find({}, { projection: { id: 1 } }).toArray()
+      ).map((p) => p.id);
+      const paymentId = nextSequentialId("PAY", existingPaymentIds);
+      const paymentRecord: PaymentRecord = {
+        id: paymentId,
+        bookingId: newBooking.id,
+        customerId: newBooking.customerId,
+        customerName: newBooking.customerName,
+        totalBookingAmount: totalAmount,
+        paymentAmount: initialPaid,
+        paymentType:
+          initialPaid >= totalAmount && totalAmount > 0
+            ? "Full Payment"
+            : "Half Payment",
+        paymentMethod,
+        paymentDate: getTodayISO(),
+        recordedBy: auth.user.name,
+        notes: "Initial advance payment recorded during booking",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      await cols.payments.insertOne(paymentRecord);
+      await appendActivityLog(
+        auth.user,
+        "Payments",
+        "PAYMENT_ADDED",
+        `Recorded initial advance payment ${paymentId} of LKR ${initialPaid.toLocaleString()} for ${newBooking.id}`,
+        paymentId
+      );
+    }
+
     await appendActivityLog(
       auth.user,
       "Bookings",
