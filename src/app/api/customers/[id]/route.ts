@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { appendActivityLog, readDb, writeDb } from "@/lib/db";
+import { appendActivityLog, getCollections, stripMongoId } from "@/lib/db";
+import { isValidAddress, isValidPhone, normalizePhone } from "@/lib/validation";
 
 export async function GET(
   _request: Request,
@@ -12,20 +13,22 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const db = await readDb();
-  const customer = db.customers.find((c) => c.id === id);
+  const cols = await getCollections();
+  const customer = await cols.customers.findOne({ id });
   if (!customer) {
     return NextResponse.json({ error: "Customer not found." }, { status: 404 });
   }
 
-  const bookings = db.bookings
-    .filter((b) => b.customerId === id)
-    .sort((a, b) => b.eventDate.localeCompare(a.eventDate));
-  const payments = db.payments
-    .filter((p) => p.customerId === id)
-    .sort((a, b) => b.paymentDate.localeCompare(a.paymentDate));
+  const [bookings, payments] = await Promise.all([
+    cols.bookings.find({ customerId: id }).sort({ eventDate: -1 }).toArray(),
+    cols.payments.find({ customerId: id }).sort({ paymentDate: -1 }).toArray(),
+  ]);
 
-  return NextResponse.json({ customer, bookings, payments });
+  return NextResponse.json({
+    customer: stripMongoId(customer),
+    bookings: bookings.map(stripMongoId),
+    payments: payments.map(stripMongoId),
+  });
 }
 
 export async function PATCH(
@@ -46,61 +49,93 @@ export async function PATCH(
       phone2?: string;
     };
 
-    const fullName = body.fullName?.trim();
-    const address = body.address?.trim();
-    const phone1 = body.phone1?.trim();
-    const phone2 = body.phone2?.trim() || "";
-
-    if (!fullName || !address || !phone1) {
-      return NextResponse.json(
-        { error: "Full name, address, and primary phone number are required." },
-        { status: 400 }
-      );
-    }
-
-    const db = await readDb();
-    const customer = db.customers.find((c) => c.id === id);
+    const cols = await getCollections();
+    const customer = await cols.customers.findOne({ id });
     if (!customer) {
       return NextResponse.json({ error: "Customer not found." }, { status: 404 });
     }
 
-    const normalizedPhone = phone1.replace(/\s+/g, "");
-    const duplicate = db.customers.find(
-      (c) =>
-        c.id !== id && c.phone1.replace(/\s+/g, "") === normalizedPhone
-    );
-    if (duplicate) {
+    const updates: Record<string, string> = {};
+
+    if (body.phone1) {
+      if (!isValidPhone(body.phone1)) {
+        return NextResponse.json(
+          { error: "Primary phone number must be a valid Sri Lankan number." },
+          { status: 400 }
+        );
+      }
+      const others = await cols.customers
+        .find({ id: { $ne: id } })
+        .toArray();
+      const normalized = normalizePhone(body.phone1);
+      const duplicate = others.find(
+        (c) => normalizePhone(c.phone1) === normalized
+      );
+      if (duplicate) {
+        return NextResponse.json(
+          {
+            error: `Phone number ${body.phone1} is already linked to ${duplicate.fullName}.`,
+          },
+          { status: 409 }
+        );
+      }
+      updates.phone1 = body.phone1.trim();
+    }
+
+    if (body.phone2 && !isValidPhone(body.phone2)) {
       return NextResponse.json(
-        {
-          error: `Another customer already uses phone number ${phone1} (${duplicate.fullName} - ${duplicate.id}).`,
-        },
-        { status: 409 }
+        { error: "Secondary phone number must be a valid Sri Lankan number." },
+        { status: 400 }
       );
     }
 
-    customer.fullName = fullName;
-    customer.address = address;
-    customer.phone1 = phone1;
-    customer.phone2 = phone2;
-
-    for (const b of db.bookings) {
-      if (b.customerId === id) b.customerName = fullName;
-    }
-    for (const p of db.payments) {
-      if (p.customerId === id) p.customerName = fullName;
+    if (body.address !== undefined) {
+      if (!isValidAddress(body.address)) {
+        return NextResponse.json(
+          { error: "Please enter a complete address (at least 5 characters)." },
+          { status: 400 }
+        );
+      }
+      updates.address = body.address.trim();
     }
 
-    appendActivityLog(
-      db,
+    if (body.phone2 !== undefined) updates.phone2 = body.phone2.trim();
+
+    if (body.fullName !== undefined) {
+      const trimmedName = body.fullName.trim();
+      if (!trimmedName) {
+        return NextResponse.json(
+          { error: "Full name cannot be empty." },
+          { status: 400 }
+        );
+      }
+      updates.fullName = trimmedName;
+      await Promise.all([
+        cols.bookings.updateMany(
+          { customerId: id },
+          { $set: { customerName: updates.fullName } }
+        ),
+        cols.payments.updateMany(
+          { customerId: id },
+          { $set: { customerName: updates.fullName } }
+        ),
+      ]);
+    }
+
+    await cols.customers.updateOne({ id }, { $set: updates });
+    const updated = await cols.customers.findOne({ id });
+
+    await appendActivityLog(
       auth.user,
       "Customers",
       "CUSTOMER_UPDATED",
-      `Updated customer ${customer.fullName} (${customer.id})`,
-      customer.id
+      `Updated customer ${updated?.fullName ?? id} (${id})`,
+      id
     );
-    await writeDb(db);
 
-    return NextResponse.json({ customer });
+    return NextResponse.json({
+      customer: updated ? stripMongoId(updated) : null,
+    });
   } catch {
     return NextResponse.json(
       { error: "Failed to update customer." },
@@ -119,35 +154,34 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const db = await readDb();
-  const index = db.customers.findIndex((c) => c.id === id);
-  if (index === -1) {
+  const cols = await getCollections();
+  const existing = await cols.customers.findOne({ id });
+  if (!existing) {
     return NextResponse.json({ error: "Customer not found." }, { status: 404 });
   }
 
-  const hasActiveBookings = db.bookings.some(
-    (b) => b.customerId === id && b.bookingStatus !== "Cancelled"
-  );
-  if (hasActiveBookings) {
+  const activeBooking = await cols.bookings.findOne({
+    customerId: id,
+    bookingStatus: { $ne: "Cancelled" },
+  });
+  if (activeBooking) {
     return NextResponse.json(
       {
         error:
-          "Cannot delete customer with active bookings. Cancel or delete their bookings first.",
+          "Cannot delete a customer with active bookings. Cancel or reassign their bookings first.",
       },
       { status: 409 }
     );
   }
 
-  const [removed] = db.customers.splice(index, 1);
-  appendActivityLog(
-    db,
+  await cols.customers.deleteOne({ id });
+  await appendActivityLog(
     auth.user,
     "Customers",
     "CUSTOMER_DELETED",
-    `Deleted customer ${removed.fullName} (${removed.id})`,
-    removed.id
+    `Deleted customer ${existing.fullName} (${existing.id})`,
+    existing.id
   );
-  await writeDb(db);
 
   return NextResponse.json({ success: true });
 }

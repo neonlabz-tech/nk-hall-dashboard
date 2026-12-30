@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import {
   appendActivityLog,
-  readDb,
+  getCollections,
   recalculateBookingPayments,
-  writeDb,
+  stripMongoId,
 } from "@/lib/db";
 import type { PaymentMethod, PaymentType } from "@/types";
 
@@ -18,14 +18,17 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const db = await readDb();
-  const payment = db.payments.find((p) => p.id === id);
+  const cols = await getCollections();
+  const payment = await cols.payments.findOne({ id });
   if (!payment) {
     return NextResponse.json({ error: "Payment not found." }, { status: 404 });
   }
 
-  const booking = db.bookings.find((b) => b.id === payment.bookingId) || null;
-  return NextResponse.json({ payment, booking });
+  const booking = await cols.bookings.findOne({ id: payment.bookingId });
+  return NextResponse.json({
+    payment: stripMongoId(payment),
+    booking: booking ? stripMongoId(booking) : null,
+  });
 }
 
 export async function PATCH(
@@ -48,16 +51,19 @@ export async function PATCH(
       authorizedAdjustment?: boolean;
     };
 
-    const db = await readDb();
-    const payment = db.payments.find((p) => p.id === id);
+    const cols = await getCollections();
+    const payment = await cols.payments.findOne({ id });
     if (!payment) {
-      return NextResponse.json({ error: "Payment not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Payment record not found." },
+        { status: 404 }
+      );
     }
 
-    const booking = db.bookings.find((b) => b.id === payment.bookingId);
+    const booking = await cols.bookings.findOne({ id: payment.bookingId });
     if (!booking) {
       return NextResponse.json(
-        { error: "Associated booking not found." },
+        { error: "Linked booking not found." },
         { status: 404 }
       );
     }
@@ -83,28 +89,34 @@ export async function PATCH(
       );
     }
 
-    payment.paymentAmount += additionalAmount;
-    if (body.paymentType) payment.paymentType = body.paymentType;
-    if (body.paymentMethod) payment.paymentMethod = body.paymentMethod;
-    if (body.paymentDate) payment.paymentDate = body.paymentDate;
-    if (body.notes !== undefined) payment.notes = body.notes.trim();
-    payment.authorizedAdjustment = Boolean(canAdjust);
-    payment.updatedAt = new Date().toISOString();
+    const updates: Record<string, unknown> = {
+      paymentAmount: payment.paymentAmount + additionalAmount,
+      authorizedAdjustment: Boolean(canAdjust),
+      updatedAt: new Date().toISOString(),
+    };
+    if (body.paymentType) updates.paymentType = body.paymentType;
+    if (body.paymentMethod) updates.paymentMethod = body.paymentMethod;
+    if (body.paymentDate) updates.paymentDate = body.paymentDate;
+    if (body.notes !== undefined) updates.notes = body.notes.trim();
 
-    const updatedBooking = recalculateBookingPayments(db, booking.id);
-    appendActivityLog(
-      db,
+    await cols.payments.updateOne({ id }, { $set: updates });
+    const updatedPayment = await cols.payments.findOne({ id });
+    const updatedBooking = await recalculateBookingPayments(booking.id);
+
+    await appendActivityLog(
       auth.user,
       "Payments",
       "PAYMENT_UPDATED",
       additionalAmount > 0
-        ? `Added LKR ${additionalAmount.toLocaleString()} to payment ${payment.id} (total LKR ${payment.paymentAmount.toLocaleString()}) for ${booking.id}`
-        : `Updated payment ${payment.id} details for ${booking.id}`,
-      payment.id
+        ? `Added LKR ${additionalAmount.toLocaleString()} to payment ${id} (total LKR ${(updatedPayment?.paymentAmount ?? 0).toLocaleString()}) for ${booking.id}`
+        : `Updated payment ${id} details for ${booking.id}`,
+      id
     );
-    await writeDb(db);
 
-    return NextResponse.json({ payment, booking: updatedBooking });
+    return NextResponse.json({
+      payment: updatedPayment ? stripMongoId(updatedPayment) : null,
+      booking: updatedBooking,
+    });
   } catch {
     return NextResponse.json(
       { error: "Failed to update payment." },
@@ -123,24 +135,25 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const db = await readDb();
-  const index = db.payments.findIndex((p) => p.id === id);
-  if (index === -1) {
-    return NextResponse.json({ error: "Payment not found." }, { status: 404 });
+  const cols = await getCollections();
+  const removed = await cols.payments.findOne({ id });
+  if (!removed) {
+    return NextResponse.json(
+      { error: "Payment record not found." },
+      { status: 404 }
+    );
   }
 
-  const [removed] = db.payments.splice(index, 1);
-  const updatedBooking = recalculateBookingPayments(db, removed.bookingId);
+  await cols.payments.deleteOne({ id });
+  const updatedBooking = await recalculateBookingPayments(removed.bookingId);
 
-  appendActivityLog(
-    db,
+  await appendActivityLog(
     auth.user,
     "Payments",
     "PAYMENT_DELETED",
     `Deleted payment ${removed.id} (LKR ${removed.paymentAmount.toLocaleString()}) from ${removed.bookingId}`,
     removed.id
   );
-  await writeDb(db);
 
   return NextResponse.json({ success: true, booking: updatedBooking });
 }

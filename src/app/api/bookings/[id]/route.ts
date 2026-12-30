@@ -3,9 +3,9 @@ import { requireAuth } from "@/lib/auth";
 import {
   appendActivityLog,
   checkHallAvailability,
-  readDb,
+  getCollections,
   recalculateBookingPayments,
-  writeDb,
+  stripMongoId,
 } from "@/lib/db";
 import type { BookingStatus, EventTypeKey, HallCode } from "@/types";
 
@@ -19,16 +19,22 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const db = await readDb();
-  const booking = db.bookings.find((b) => b.id === id);
+  const cols = await getCollections();
+  const booking = await cols.bookings.findOne({ id });
   if (!booking) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   }
 
-  const customer = db.customers.find((c) => c.id === booking.customerId) || null;
-  const payments = db.payments.filter((p) => p.bookingId === booking.id);
+  const [customer, payments] = await Promise.all([
+    cols.customers.findOne({ id: booking.customerId }),
+    cols.payments.find({ bookingId: booking.id }).toArray(),
+  ]);
 
-  return NextResponse.json({ booking, customer, payments });
+  return NextResponse.json({
+    booking: stripMongoId(booking),
+    customer: customer ? stripMongoId(customer) : null,
+    payments: payments.map(stripMongoId),
+  });
 }
 
 export async function PATCH(
@@ -56,8 +62,8 @@ export async function PATCH(
       bookingStatus?: BookingStatus;
     };
 
-    const db = await readDb();
-    const booking = db.bookings.find((b) => b.id === id);
+    const cols = await getCollections();
+    const booking = await cols.bookings.findOne({ id });
     if (!booking) {
       return NextResponse.json({ error: "Booking not found." }, { status: 404 });
     }
@@ -66,9 +72,8 @@ export async function PATCH(
     const nextDate = body.eventDate ?? booking.eventDate;
     const nextStatus = body.bookingStatus ?? booking.bookingStatus;
 
-    // If booking will remain active (non-cancelled), verify no overlap on target hall/date
     if (nextStatus !== "Cancelled") {
-      const avail = checkHallAvailability(db, nextHall, nextDate, booking.id);
+      const avail = await checkHallAvailability(nextHall, nextDate, booking.id);
       if (!avail.available) {
         return NextResponse.json(
           {
@@ -79,17 +84,24 @@ export async function PATCH(
       }
     }
 
-    if (body.eventName !== undefined) booking.eventName = body.eventName.trim();
-    if (body.eventType !== undefined) booking.eventType = body.eventType;
-    if (body.hall !== undefined) booking.hall = body.hall;
-    if (body.eventDate !== undefined) booking.eventDate = body.eventDate;
-    if (body.eventTime !== undefined) booking.eventTime = body.eventTime;
-    if (body.guestCount !== undefined) booking.guestCount = Number(body.guestCount);
-    if (body.contactInfo !== undefined) booking.contactInfo = body.contactInfo.trim();
+    const updates: Record<string, unknown> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (body.eventName !== undefined) updates.eventName = body.eventName.trim();
+    if (body.eventType !== undefined) updates.eventType = body.eventType;
+    if (body.hall !== undefined) updates.hall = body.hall;
+    if (body.eventDate !== undefined) updates.eventDate = body.eventDate;
+    if (body.eventTime !== undefined) updates.eventTime = body.eventTime;
+    if (body.guestCount !== undefined)
+      updates.guestCount = Number(body.guestCount);
+    if (body.contactInfo !== undefined)
+      updates.contactInfo = body.contactInfo.trim();
     if (body.specialRequirements !== undefined)
-      booking.specialRequirements = body.specialRequirements;
-    if (body.eventDetails !== undefined) booking.eventDetails = body.eventDetails;
-    if (body.bookingStatus !== undefined) booking.bookingStatus = body.bookingStatus;
+      updates.specialRequirements = body.specialRequirements;
+    if (body.eventDetails !== undefined)
+      updates.eventDetails = body.eventDetails;
+    if (body.bookingStatus !== undefined)
+      updates.bookingStatus = body.bookingStatus;
     if (body.totalAmount !== undefined) {
       const amount = Number(body.totalAmount);
       if (Number.isNaN(amount) || amount <= 0) {
@@ -98,23 +110,25 @@ export async function PATCH(
           { status: 400 }
         );
       }
-      booking.totalAmount = amount;
+      updates.totalAmount = amount;
     }
 
-    recalculateBookingPayments(db, booking.id);
+    await cols.bookings.updateOne({ id: booking.id }, { $set: updates });
+    const updatedBooking = await recalculateBookingPayments(booking.id);
 
-    appendActivityLog(
-      db,
+    await appendActivityLog(
       auth.user,
       "Bookings",
-      body.bookingStatus === "Cancelled" ? "BOOKING_CANCELLED" : "BOOKING_UPDATED",
-      `Updated booking ${booking.id} (Status: ${booking.bookingStatus}, Hall: ${booking.hall}, Date: ${booking.eventDate})`,
+      body.bookingStatus === "Cancelled"
+        ? "BOOKING_CANCELLED"
+        : "BOOKING_UPDATED",
+      `Updated booking ${booking.id} (Status: ${nextStatus}, Hall: ${nextHall}, Date: ${nextDate})`,
       booking.id
     );
-    await writeDb(db);
 
-    return NextResponse.json({ booking });
-  } catch {
+    return NextResponse.json({ booking: updatedBooking });
+  } catch (err) {
+    console.error("Update booking error:", err);
     return NextResponse.json(
       { error: "Failed to update booking." },
       { status: 500 }
@@ -132,24 +146,24 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const db = await readDb();
-  const idx = db.bookings.findIndex((b) => b.id === id);
-  if (idx === -1) {
+  const cols = await getCollections();
+  const existing = await cols.bookings.findOne({ id });
+  if (!existing) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   }
 
-  const [removed] = db.bookings.splice(idx, 1);
-  db.payments = db.payments.filter((p) => p.bookingId !== id);
+  await Promise.all([
+    cols.bookings.deleteOne({ id }),
+    cols.payments.deleteMany({ bookingId: id }),
+  ]);
 
-  appendActivityLog(
-    db,
+  await appendActivityLog(
     auth.user,
     "Bookings",
     "BOOKING_DELETED",
-    `Deleted booking ${removed.id} (${removed.customerName})`,
-    removed.id
+    `Deleted booking ${existing.id} (${existing.customerName})`,
+    existing.id
   );
-  await writeDb(db);
 
   return NextResponse.json({ success: true });
 }
