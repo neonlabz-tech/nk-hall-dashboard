@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { readDb } from "@/lib/db";
+import { getCollections, stripMongoId } from "@/lib/db";
 
 export async function GET() {
   const auth = await requireAuth(["super_admin"]);
@@ -8,6 +8,11 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const db = await readDb();
-  return NextResponse.json({ logs: db.activityLogs });
+  const cols = await getCollections();
+  const logs = await cols.activityLogs
+    .find({})
+    .sort({ timestamp: -1 })
+    .limit(250)
+    .toArray();
+  return NextResponse.json({ logs: logs.map(stripMongoId) });
 }

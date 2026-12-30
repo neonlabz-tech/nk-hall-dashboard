@@ -1,53 +1,34 @@
-import fs from "fs";
-import path from "path";
-import { MongoClient, type Db } from "mongodb";
+import type { Collection } from "mongodb";
 import { DEFAULT_EVENT_CONFIGS } from "@/config/event-forms";
+import { getDefaultPagesForRole } from "@/config/navigation";
 import { hashPassword } from "@/lib/auth";
+import { getMongoDb } from "@/lib/mongodb";
 import type {
   ActivityLog,
   Booking,
   BookingStatus,
   Customer,
   DatabaseSchema,
+  EventCategoryConfig,
   HallCode,
   PaymentRecord,
   PaymentStatus,
   SessionUser,
+  UserAccount,
 } from "@/types";
 
-/**
- * Data access layer for NK Wedding Hall Dashboard.
- * Backed by MongoDB Atlas (configured via MONGO_URI in .env),
- * with one-time automatic seeding from .data/nk-hall-db.json or initial seed data.
- */
-
-const DATA_DIR = path.join(process.cwd(), ".data");
-const DB_FILE = path.join(DATA_DIR, "nk-hall-db.json");
-const DB_NAME = process.env.MONGO_DB_NAME || "nk_hall_dashboard";
+export interface DbCollections {
+  users: Collection<UserAccount>;
+  customers: Collection<Customer>;
+  bookings: Collection<Booking>;
+  payments: Collection<PaymentRecord>;
+  eventConfigs: Collection<EventCategoryConfig>;
+  activityLogs: Collection<ActivityLog>;
+}
 
 declare global {
-  var __nkMongoClientPromise: Promise<MongoClient> | undefined;
-  var __nkMongoSeedPromise: Promise<void> | undefined;
-}
-
-function getMongoUri(): string {
-  const uri = process.env.MONGO_URI || process.env.MONGODB_URI;
-  if (!uri) {
-    throw new Error("Missing MONGO_URI environment variable.");
-  }
-  return uri;
-}
-
-async function getMongoDb(): Promise<Db> {
-  if (!globalThis.__nkMongoClientPromise) {
-    const client = new MongoClient(getMongoUri(), {
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 10000,
-    });
-    globalThis.__nkMongoClientPromise = client.connect();
-  }
-  const client = await globalThis.__nkMongoClientPromise;
-  return client.db(DB_NAME);
+  // eslint-disable-next-line no-var
+  var _nkHallSeedPromise: Promise<void> | undefined;
 }
 
 function offsetDate(daysFromToday: number): string {
@@ -62,14 +43,15 @@ function offsetDate(daysFromToday: number): string {
 function createInitialSeedData(): DatabaseSchema {
   const nowIso = new Date().toISOString();
 
-  const users = [
+  const users: UserAccount[] = [
     {
       id: "USR-001",
       name: "N. Karthikeyan",
       username: "superadmin",
       email: "superadmin@nkweddinghall.com",
       passwordHash: hashPassword("SuperAdmin@123"),
-      role: "super_admin" as const,
+      role: "super_admin",
+      allowedPages: getDefaultPagesForRole("super_admin"),
       active: true,
       createdAt: "2026-01-01T08:00:00.000Z",
       lastLoginAt: nowIso,
@@ -80,7 +62,8 @@ function createInitialSeedData(): DatabaseSchema {
       username: "owner",
       email: "owner@nkweddinghall.com",
       passwordHash: hashPassword("Owner@123"),
-      role: "admin_owner" as const,
+      role: "admin_owner",
+      allowedPages: getDefaultPagesForRole("admin_owner"),
       active: true,
       createdAt: "2026-01-05T09:30:00.000Z",
       lastLoginAt: nowIso,
@@ -151,7 +134,8 @@ function createInitialSeedData(): DatabaseSchema {
       eventTime: "06:00 AM - 02:00 PM",
       guestCount: 650,
       contactInfo: "077 451 2290",
-      specialRequirements: "மணமேடை பூ அலங்காரம், நாதஸ்வரம் மேடை மற்றும் 650 விருந்தினர் உணவு ஏற்பாடு",
+      specialRequirements:
+        "மணமேடை பூ அலங்காரம், நாதஸ்வரம் மேடை மற்றும் 650 விருந்தினர் உணவு ஏற்பாடு",
       eventDetails: {
         brideName: "காவ்யா சுப்பிரமணியம்",
         groomName: "அருண் பிரகாஷ்",
@@ -424,7 +408,8 @@ function createInitialSeedData(): DatabaseSchema {
       actorRole: "super_admin",
       action: "SYSTEM_INITIALIZED",
       module: "Settings",
-      details: "NK Wedding Hall Admin Dashboard initialized with NK1 & NK2 halls",
+      details:
+        "NK Wedding Hall Admin Dashboard connected to MongoDB Atlas (NK1 & NK2)",
       timestamp: nowIso,
     },
     {
@@ -450,109 +435,58 @@ function createInitialSeedData(): DatabaseSchema {
   };
 }
 
-function loadSeedOrLocalFallback(): DatabaseSchema {
-  if (fs.existsSync(DB_FILE)) {
-    try {
-      const raw = fs.readFileSync(DB_FILE, "utf-8");
-      return JSON.parse(raw) as DatabaseSchema;
-    } catch {
-      return createInitialSeedData();
-    }
-  }
-  return createInitialSeedData();
-}
+async function ensureSeeded(cols: DbCollections): Promise<void> {
+  if (!global._nkHallSeedPromise) {
+    global._nkHallSeedPromise = (async () => {
+      const userCount = await cols.users.countDocuments();
+      if (userCount === 0) {
+        const seed = createInitialSeedData();
+        await Promise.all([
+          cols.users.insertMany(seed.users),
+          cols.customers.insertMany(seed.customers),
+          cols.bookings.insertMany(seed.bookings),
+          cols.payments.insertMany(seed.payments),
+          cols.eventConfigs.insertMany(seed.eventConfigs),
+          cols.activityLogs.insertMany(seed.activityLogs),
+        ]);
+      }
 
-async function replaceCollection<T extends object>(
-  mongoDb: Db,
-  name: string,
-  docs: T[]
-): Promise<void> {
-  const collection = mongoDb.collection(name);
-  await collection.deleteMany({});
-  if (docs.length > 0) {
-    const sanitized = docs.map((doc) => {
-      const copy = { ...(doc as Record<string, unknown>) };
-      delete copy._id;
-      return copy;
-    });
-    await collection.insertMany(sanitized);
-  }
-}
-
-async function ensureSeeded(mongoDb: Db): Promise<void> {
-  if (!globalThis.__nkMongoSeedPromise) {
-    globalThis.__nkMongoSeedPromise = (async () => {
-      const userCount = await mongoDb.collection("users").countDocuments();
-      if (userCount > 0) return;
-
-      const seed = loadSeedOrLocalFallback();
+      // Ensure helpful indexes exist
       await Promise.all([
-        replaceCollection(mongoDb, "users", seed.users),
-        replaceCollection(mongoDb, "customers", seed.customers),
-        replaceCollection(mongoDb, "bookings", seed.bookings),
-        replaceCollection(mongoDb, "payments", seed.payments),
-        replaceCollection(mongoDb, "eventConfigs", seed.eventConfigs),
-        replaceCollection(mongoDb, "activityLogs", seed.activityLogs),
+        cols.users.createIndex({ id: 1 }, { unique: true }),
+        cols.users.createIndex({ email: 1 }, { unique: true }),
+        cols.customers.createIndex({ id: 1 }, { unique: true }),
+        cols.bookings.createIndex({ id: 1 }, { unique: true }),
+        cols.bookings.createIndex({ hall: 1, eventDate: 1 }),
+        cols.payments.createIndex({ id: 1 }, { unique: true }),
+        cols.payments.createIndex({ bookingId: 1 }),
+        cols.eventConfigs.createIndex({ id: 1 }, { unique: true }),
       ]);
     })().catch((err) => {
-      globalThis.__nkMongoSeedPromise = undefined;
+      global._nkHallSeedPromise = undefined;
       throw err;
     });
   }
-  await globalThis.__nkMongoSeedPromise;
+  await global._nkHallSeedPromise;
 }
 
-export async function readDb(): Promise<DatabaseSchema> {
-  const mongoDb = await getMongoDb();
-  await ensureSeeded(mongoDb);
-
-  const [users, customers, bookings, payments, eventConfigs, activityLogs] =
-    await Promise.all([
-      mongoDb.collection("users").find({}, { projection: { _id: 0 } }).toArray(),
-      mongoDb
-        .collection("customers")
-        .find({}, { projection: { _id: 0 } })
-        .toArray(),
-      mongoDb
-        .collection("bookings")
-        .find({}, { projection: { _id: 0 } })
-        .toArray(),
-      mongoDb
-        .collection("payments")
-        .find({}, { projection: { _id: 0 } })
-        .toArray(),
-      mongoDb
-        .collection("eventConfigs")
-        .find({}, { projection: { _id: 0 } })
-        .toArray(),
-      mongoDb
-        .collection("activityLogs")
-        .find({}, { projection: { _id: 0 } })
-        .toArray(),
-    ]);
-
-  return {
-    users: users as unknown as DatabaseSchema["users"],
-    customers: customers as unknown as DatabaseSchema["customers"],
-    bookings: bookings as unknown as DatabaseSchema["bookings"],
-    payments: payments as unknown as DatabaseSchema["payments"],
-    eventConfigs: eventConfigs as unknown as DatabaseSchema["eventConfigs"],
-    activityLogs: activityLogs as unknown as DatabaseSchema["activityLogs"],
+export async function getCollections(): Promise<DbCollections> {
+  const db = await getMongoDb();
+  const cols: DbCollections = {
+    users: db.collection<UserAccount>("users"),
+    customers: db.collection<Customer>("customers"),
+    bookings: db.collection<Booking>("bookings"),
+    payments: db.collection<PaymentRecord>("payments"),
+    eventConfigs: db.collection<EventCategoryConfig>("event_configs"),
+    activityLogs: db.collection<ActivityLog>("activity_logs"),
   };
+  await ensureSeeded(cols);
+  return cols;
 }
 
-export async function writeDb(data: DatabaseSchema): Promise<void> {
-  const mongoDb = await getMongoDb();
-  await ensureSeeded(mongoDb);
-
-  await Promise.all([
-    replaceCollection(mongoDb, "users", data.users),
-    replaceCollection(mongoDb, "customers", data.customers),
-    replaceCollection(mongoDb, "bookings", data.bookings),
-    replaceCollection(mongoDb, "payments", data.payments),
-    replaceCollection(mongoDb, "eventConfigs", data.eventConfigs),
-    replaceCollection(mongoDb, "activityLogs", data.activityLogs),
-  ]);
+export function stripMongoId<T extends object>(doc: T): T {
+  const { _id: _ignored, ...rest } = doc as T & { _id?: unknown };
+  return rest as T;
 }
 
 export function calculatePaymentStatus(
@@ -564,50 +498,74 @@ export function calculatePaymentStatus(
   return "Partial";
 }
 
-export function recalculateBookingPayments(
-  db: DatabaseSchema,
+export async function recalculateBookingPayments(
   bookingId: string
-): Booking | null {
-  const booking = db.bookings.find((b) => b.id === bookingId);
+): Promise<Booking | null> {
+  const cols = await getCollections();
+  const booking = await cols.bookings.findOne({ id: bookingId });
   if (!booking) return null;
 
-  const bookingPayments = db.payments.filter((p) => p.bookingId === bookingId);
+  const bookingPayments = await cols.payments
+    .find({ bookingId })
+    .toArray();
+
   const totalPaid = bookingPayments.reduce((sum, p) => sum + p.paymentAmount, 0);
   const remainingBalance = Math.max(0, booking.totalAmount - totalPaid);
   const paymentStatus = calculatePaymentStatus(booking.totalAmount, totalPaid);
+  const updatedAt = new Date().toISOString();
 
-  booking.totalPaid = totalPaid;
-  booking.remainingBalance = remainingBalance;
-  booking.paymentStatus = paymentStatus;
-  booking.updatedAt = new Date().toISOString();
+  await cols.bookings.updateOne(
+    { id: bookingId },
+    {
+      $set: {
+        totalPaid,
+        remainingBalance,
+        paymentStatus,
+        updatedAt,
+      },
+    }
+  );
 
-  // Keep payment records' totalBookingAmount synced
-  for (const p of bookingPayments) {
-    p.totalBookingAmount = booking.totalAmount;
-  }
+  await cols.payments.updateMany(
+    { bookingId },
+    { $set: { totalBookingAmount: booking.totalAmount } }
+  );
 
-  return booking;
+  return stripMongoId({
+    ...booking,
+    totalPaid,
+    remainingBalance,
+    paymentStatus,
+    updatedAt,
+  });
 }
 
-export function checkHallAvailability(
-  db: DatabaseSchema,
+export async function checkHallAvailability(
   hall: HallCode,
   eventDate: string,
   excludeBookingId?: string
-): {
+): Promise<{
   available: boolean;
   status: "Available" | "Booked" | "Hold";
   conflictingBooking?: Booking;
-} {
-  const activeBlockingStatuses: BookingStatus[] = ["Confirmed", "Pending", "Hold"];
-  const conflict = db.bookings.find(
-    (b) =>
-      b.hall === hall &&
-      b.eventDate === eventDate &&
-      b.id !== excludeBookingId &&
-      activeBlockingStatuses.includes(b.bookingStatus)
-  );
+}> {
+  const cols = await getCollections();
+  const activeBlockingStatuses: BookingStatus[] = [
+    "Confirmed",
+    "Pending",
+    "Hold",
+  ];
 
+  const filter: Record<string, unknown> = {
+    hall,
+    eventDate,
+    bookingStatus: { $in: activeBlockingStatuses },
+  };
+  if (excludeBookingId) {
+    filter.id = { $ne: excludeBookingId };
+  }
+
+  const conflict = await cols.bookings.findOne(filter);
   if (!conflict) {
     return { available: true, status: "Available" };
   }
@@ -615,18 +573,18 @@ export function checkHallAvailability(
   return {
     available: false,
     status: conflict.bookingStatus === "Hold" ? "Hold" : "Booked",
-    conflictingBooking: conflict,
+    conflictingBooking: stripMongoId(conflict),
   };
 }
 
-export function appendActivityLog(
-  db: DatabaseSchema,
+export async function appendActivityLog(
   actor: SessionUser,
   module: ActivityLog["module"],
   action: string,
   details: string,
   targetId?: string
-): void {
+): Promise<void> {
+  const cols = await getCollections();
   const log: ActivityLog = {
     id: `LOG-${Date.now().toString().slice(-6)}`,
     actorId: actor.id,
@@ -638,10 +596,7 @@ export function appendActivityLog(
     details,
     timestamp: new Date().toISOString(),
   };
-  db.activityLogs.unshift(log);
-  if (db.activityLogs.length > 250) {
-    db.activityLogs = db.activityLogs.slice(0, 250);
-  }
+  await cols.activityLogs.insertOne(log);
 }
 
 export function nextSequentialId(prefix: string, existingIds: string[]): string {

@@ -1,20 +1,21 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, SESSION_COOKIE_NAME } from "@/lib/auth";
-import { appendActivityLog, readDb, writeDb } from "@/lib/db";
+import { appendActivityLog } from "@/lib/db";
 
 export async function POST() {
   const user = await getSessionUser();
   if (user) {
-    const db = await readDb();
-    appendActivityLog(
-      db,
-      user,
-      "Auth",
-      "USER_LOGOUT",
-      `${user.name} signed out`,
-      user.id
-    );
-    await writeDb(db);
+    try {
+      await appendActivityLog(
+        user,
+        "Auth",
+        "USER_LOGOUT",
+        `${user.name} signed out`,
+        user.id
+      );
+    } catch {
+      // Proceed with clearing cookie even if logging fails
+    }
   }
 
   const response = NextResponse.json({ success: true });
