@@ -11,6 +11,7 @@ interface ModalProps {
   description?: string;
   size?: "md" | "lg" | "xl" | "2xl";
   tamilHeader?: boolean;
+  noScroll?: boolean;
   children: React.ReactNode;
 }
 
@@ -21,6 +22,7 @@ export function Modal({
   description,
   size = "lg",
   tamilHeader = false,
+  noScroll = false,
   children,
 }: ModalProps) {
   React.useEffect(() => {
@@ -70,7 +72,9 @@ export function Modal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto p-6">{children}</div>
+        <div className={cn(noScroll ? "overflow-hidden p-5" : "overflow-y-auto p-6")}>
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -20,8 +20,8 @@ export async function GET(
   }
 
   const [bookings, payments] = await Promise.all([
-    cols.bookings.find({ customerId: id }).toArray(),
-    cols.payments.find({ customerId: id }).toArray(),
+    cols.bookings.find({ customerId: id }).sort({ eventDate: -1 }).toArray(),
+    cols.payments.find({ customerId: id }).sort({ paymentDate: -1 }).toArray(),
   ]);
 
   return NextResponse.json({
@@ -102,7 +102,14 @@ export async function PATCH(
     if (body.phone2 !== undefined) updates.phone2 = body.phone2.trim();
 
     if (body.fullName !== undefined) {
-      updates.fullName = body.fullName.trim();
+      const trimmedName = body.fullName.trim();
+      if (!trimmedName) {
+        return NextResponse.json(
+          { error: "Full name cannot be empty." },
+          { status: 400 }
+        );
+      }
+      updates.fullName = trimmedName;
       await Promise.all([
         cols.bookings.updateMany(
           { customerId: id },

@@ -62,20 +62,21 @@ export function BookingDetailsModal({
           : undefined
       }
       size="xl"
+      noScroll
     >
       {loading || !booking ? (
         <div className="py-12 text-center text-sm text-slate-500">
           Loading booking details...
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-3.5">
           {/* Status Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
             <div>
-              <p className="font-tamil text-base font-semibold text-[#0F2942]">
+              <p className="font-tamil text-sm font-semibold text-[#0F2942]">
                 {booking.eventName}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] text-slate-500">
                 Booked on {formatDate(booking.bookingDate)} by {booking.createdBy}
               </p>
             </div>
@@ -90,8 +91,8 @@ export function BookingDetailsModal({
           </div>
 
           {/* Core Details Grid */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2.5 rounded-xl border border-slate-200 p-4 text-xs">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 p-3 text-xs">
               <p className="font-semibold text-[#0F2942]">Event Information</p>
               <div className="flex items-center gap-2 text-slate-600">
                 <Calendar className="h-3.5 w-3.5 text-[#C8A24E]" />
@@ -111,7 +112,7 @@ export function BookingDetailsModal({
               </div>
             </div>
 
-            <div className="space-y-2.5 rounded-xl border border-slate-200 p-4 text-xs">
+            <div className="space-y-1.5 rounded-xl border border-slate-200 p-3 text-xs">
               <p className="font-semibold text-[#0F2942]">Customer Information</p>
               <p className="text-sm font-medium text-slate-900">
                 {customer?.fullName ?? booking.customerName}
@@ -133,11 +134,11 @@ export function BookingDetailsModal({
           {/* Tamil Event Details */}
           {(Object.keys(booking.eventDetails || {}).length > 0 ||
             booking.specialRequirements) && (
-            <div className="font-tamil rounded-xl border border-[#e6d3a3] bg-[#f7f1e1]/50 p-4 text-xs">
-              <p className="mb-2 font-bold text-[#0F2942]">
+            <div className="font-tamil rounded-xl border border-[#e6d3a3] bg-[#f7f1e1]/50 p-3 text-xs">
+              <p className="mb-1.5 font-bold text-[#0F2942]">
                 நிகழ்வு விவரங்கள் &amp; சிறப்புத் தேவைகள்
               </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-1.5 sm:grid-cols-2">
                 {Object.entries(booking.eventDetails || {}).map(([k, v]) => (
                   <div key={k}>
                     <span className="text-slate-500">{k}: </span>
@@ -146,7 +147,7 @@ export function BookingDetailsModal({
                 ))}
               </div>
               {booking.specialRequirements && (
-                <p className="mt-2 text-slate-700">
+                <p className="mt-1.5 text-slate-700">
                   <span className="font-semibold">சிறப்பு தேவைகள்:</span>{" "}
                   {booking.specialRequirements}
                 </p>
@@ -155,21 +156,21 @@ export function BookingDetailsModal({
           )}
 
           {/* Payment Summary & History */}
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <p className="text-[11px] text-slate-500">Total Amount</p>
                 <p className="mt-0.5 text-sm font-bold text-[#0F2942]">
                   {formatCurrency(booking.totalAmount)}
                 </p>
               </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5">
                 <p className="text-[11px] text-emerald-700">Total Paid</p>
                 <p className="mt-0.5 text-sm font-bold text-emerald-800">
                   {formatCurrency(booking.totalPaid)}
                 </p>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5">
                 <p className="text-[11px] text-amber-700">Remaining Balance</p>
                 <p className="mt-0.5 text-sm font-bold text-amber-800">
                   {formatCurrency(booking.remainingBalance)}
@@ -178,12 +179,12 @@ export function BookingDetailsModal({
             </div>
 
             <div className="rounded-xl border border-slate-200">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
+              <div className="flex items-center gap-2 border-b border-slate-100 px-3.5 py-2 text-xs font-semibold text-[#0F2942]">
                 <CreditCard className="h-3.5 w-3.5 text-[#C8A24E]" />
                 Payment History ({payments.length})
               </div>
               {payments.length === 0 ? (
-                <p className="px-4 py-4 text-xs text-slate-500">
+                <p className="px-3.5 py-2.5 text-xs text-slate-500">
                   No payments recorded yet for this booking.
                 </p>
               ) : (
@@ -191,7 +192,7 @@ export function BookingDetailsModal({
                   {payments.map((p) => (
                     <div
                       key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs"
                     >
                       <div>
                         <p className="font-semibold text-slate-800">
