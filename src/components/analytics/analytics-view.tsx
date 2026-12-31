@@ -80,7 +80,9 @@ interface AnalyticsResponse {
 }
 
 const RANGE_OPTIONS = [
+  { id: "all", label: "All Time" },
   { id: "today", label: "Today" },
+  { id: "this_week", label: "This Week" },
   { id: "this_month", label: "This Month" },
   { id: "last_month", label: "Last Month" },
   { id: "this_year", label: "This Year" },
@@ -105,8 +107,8 @@ export function AnalyticsView({
 }) {
   const { showToast } = useToast();
   const [range, setRange] = React.useState<
-    "today" | "this_month" | "last_month" | "this_year" | "custom"
-  >("this_year");
+    "all" | "today" | "this_week" | "this_month" | "last_month" | "this_year" | "custom"
+  >("all");
   const [customStart, setCustomStart] = React.useState("");
   const [customEnd, setCustomEnd] = React.useState("");
   const [mobileRangeOpen, setMobileRangeOpen] = React.useState(false);

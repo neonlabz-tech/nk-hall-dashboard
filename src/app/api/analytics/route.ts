@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const range = searchParams.get("range") || "this_year";
+  const range = searchParams.get("range") || "all";
   const start = searchParams.get("start") || undefined;
   const end = searchParams.get("end") || undefined;
 
