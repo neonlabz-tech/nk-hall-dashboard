@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock3,
   Eye,
-  Search,
   Wallet,
 } from "lucide-react";
 import { formatCurrency, formatDate, getTodayISO } from "@/lib/format";
@@ -25,7 +24,6 @@ import {
 } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
 import { BookingDetailsModal } from "@/components/bookings/booking-details-modal";
 import { TamilBookingFormModal } from "@/components/bookings/tamil-booking-form-modal";
 import { HallAvailabilityCalendar } from "@/components/overview/hall-availability-calendar";
@@ -37,10 +35,6 @@ export function OverviewView() {
     []
   );
   const [loading, setLoading] = React.useState(true);
-
-  const [search, setSearch] = React.useState("");
-  const [hallFilter, setHallFilter] = React.useState("");
-  const [statusFilter, setStatusFilter] = React.useState("");
 
   const [detailsBookingId, setDetailsBookingId] = React.useState<string | null>(
     null
@@ -143,40 +137,27 @@ export function OverviewView() {
   const upcomingRows = React.useMemo(() => {
     return bookings
       .filter((b) => b.eventDate >= todayIso && b.bookingStatus !== "Cancelled")
-      .filter((b) => {
-        if (hallFilter && b.hall !== hallFilter) return false;
-        if (statusFilter && b.bookingStatus !== statusFilter) return false;
-        if (search.trim()) {
-          const q = search.toLowerCase();
-          return (
-            b.id.toLowerCase().includes(q) ||
-            b.eventName.toLowerCase().includes(q) ||
-            b.customerName.toLowerCase().includes(q) ||
-            b.eventType.toLowerCase().includes(q)
-          );
-        }
-        return true;
-      })
-      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
-  }, [bookings, todayIso, hallFilter, statusFilter, search]);
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+      .slice(0, 5);
+  }, [bookings, todayIso]);
 
   return (
     <div className="space-y-6">
       {/* Unified Executive KPI Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
             <Card key={stat.label}>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-slate-500">
+              <CardContent className="p-3.5 sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
                     {stat.label}
                   </p>
-                  <Icon className="h-4 w-4 text-slate-400" />
+                  <Icon className="h-4 w-4 shrink-0 text-slate-400" />
                 </div>
                 <p
-                  className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
+                  className={`mt-2 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl ${
                     stat.accent ?? "text-slate-900"
                   }`}
                 >
@@ -234,44 +215,11 @@ export function OverviewView() {
 
       {/* Current & Upcoming Events Table */}
       <Card>
-        <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>Current &amp; Upcoming Events</CardTitle>
-            <p className="text-xs text-slate-500">
-              Active reservations scheduled from today onward across NK1 &amp; NK2
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search ID, event, client..."
-                className="h-8 rounded-lg border border-slate-200 bg-white pr-3 pl-8 text-xs focus:border-[#0F2942] focus:outline-none"
-              />
-            </div>
-            <Select
-              value={hallFilter}
-              onChange={(e) => setHallFilter(e.target.value)}
-              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-[#0F2942] focus:outline-none"
-            >
-              <option value="">All Halls</option>
-              <option value="NK1">NK1</option>
-              <option value="NK2">NK2</option>
-            </Select>
-            <Select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-[#0F2942] focus:outline-none"
-            >
-              <option value="">All Statuses</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="Pending">Pending</option>
-              <option value="Hold">Hold</option>
-            </Select>
-          </div>
+        <CardHeader>
+          <CardTitle>Current &amp; Upcoming Events</CardTitle>
+          <p className="text-xs text-slate-500">
+            Active reservations scheduled from today onward across NK1 &amp; NK2
+          </p>
         </CardHeader>
 
         <CardContent className="p-0">

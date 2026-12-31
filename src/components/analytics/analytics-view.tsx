@@ -16,7 +16,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Download, FileSpreadsheet, FileText, ShieldAlert } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  ShieldAlert,
+} from "lucide-react";
 import type { ReportExportPayload } from "@/lib/export";
 import { formatCurrency } from "@/lib/format";
 import type { SessionUser } from "@/types";
@@ -72,6 +79,14 @@ interface AnalyticsResponse {
   paymentsRows: ReportExportPayload["paymentsRows"];
 }
 
+const RANGE_OPTIONS = [
+  { id: "today", label: "Today" },
+  { id: "this_month", label: "This Month" },
+  { id: "last_month", label: "Last Month" },
+  { id: "this_year", label: "This Year" },
+  { id: "custom", label: "Custom Range" },
+] as const;
+
 const PIE_COLORS = [
   "#0F2942",
   "#C8A24E",
@@ -94,6 +109,29 @@ export function AnalyticsView({
   >("this_year");
   const [customStart, setCustomStart] = React.useState("");
   const [customEnd, setCustomEnd] = React.useState("");
+  const [mobileRangeOpen, setMobileRangeOpen] = React.useState(false);
+  const mobileDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!mobileRangeOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        mobileDropdownRef.current &&
+        !mobileDropdownRef.current.contains(e.target as Node)
+      ) {
+        setMobileRangeOpen(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileRangeOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [mobileRangeOpen]);
   const [data, setData] = React.useState<AnalyticsResponse | null>(initialData);
   const [loading, setLoading] = React.useState(!initialData);
   const hasMountedRef = React.useRef(false);
@@ -166,51 +204,97 @@ export function AnalyticsView({
     <div className="space-y-6">
       {/* Filter Bar & Report Exports */}
       <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "today", label: "Today" },
-                { id: "this_month", label: "This Month" },
-                { id: "last_month", label: "Last Month" },
-                { id: "this_year", label: "This Year" },
-                { id: "custom", label: "Custom Range" },
-              ] as const
-            ).map((opt) => (
+        <CardContent className="flex flex-col-reverse gap-3 p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            <div ref={mobileDropdownRef} className="relative sm:hidden">
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => setRange(opt.id)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                  range === opt.id
-                    ? "bg-[#0F2942] text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                aria-label="Date range filter"
+                aria-expanded={mobileRangeOpen}
+                aria-haspopup="listbox"
+                onClick={() => setMobileRangeOpen((o) => !o)}
+                className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors focus:border-[#0F2942] focus:bg-white focus:outline-none cursor-pointer"
               >
-                {opt.label}
+                <span>
+                  {RANGE_OPTIONS.find((opt) => opt.id === range)?.label}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                    mobileRangeOpen ? "rotate-180" : ""
+                  }`}
+                />
               </button>
-            ))}
+
+              {mobileRangeOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Date range options"
+                  className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+                >
+                  {RANGE_OPTIONS.map((opt) => {
+                    const active = range === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          setRange(opt.id);
+                          setMobileRangeOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#0F2942] text-white"
+                            : "text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {active && <Check className="h-3.5 w-3.5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+              {RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRange(opt.id)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    range === opt.id
+                      ? "bg-[#0F2942] text-white shadow-sm"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
             {range === "custom" && (
-              <div className="flex items-center gap-2 pl-2">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex sm:flex-wrap sm:pl-2">
                 <input
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs"
+                  className="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-xs sm:w-auto"
                 />
                 <span className="text-xs text-slate-400">to</span>
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs"
+                  className="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-xs sm:w-auto"
                 />
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <Button
               variant="outline"
               size="sm"
@@ -244,13 +328,13 @@ export function AnalyticsView({
       )}
 
       {/* Financial & Booking KPI Summary */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
-          <CardContent className="p-5">
+          <CardContent className="p-3.5 sm:p-5">
             <p className="text-xs font-medium text-slate-500">
               Actual Payments Collected
             </p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700">
+            <p className="mt-1 text-lg font-bold text-emerald-700 sm:text-2xl">
               {loading || !data
                 ? "..."
                 : formatCurrency(data.summary.totalCollected)}
@@ -262,11 +346,11 @@ export function AnalyticsView({
         </Card>
 
         <Card>
-          <CardContent className="p-5">
+          <CardContent className="p-3.5 sm:p-5">
             <p className="text-xs font-medium text-slate-500">
               Outstanding Balances
             </p>
-            <p className="mt-1 text-2xl font-bold text-amber-700">
+            <p className="mt-1 text-lg font-bold text-amber-700 sm:text-2xl">
               {loading || !data
                 ? "..."
                 : formatCurrency(data.summary.outstandingBalance)}
@@ -280,11 +364,11 @@ export function AnalyticsView({
         </Card>
 
         <Card>
-          <CardContent className="p-5">
+          <CardContent className="p-3.5 sm:p-5">
             <p className="text-xs font-medium text-slate-500">
               Total Bookings ({data?.dateRange.label ?? "..."})
             </p>
-            <p className="mt-1 text-2xl font-bold text-[#0F2942]">
+            <p className="mt-1 text-lg font-bold text-[#0F2942] sm:text-2xl">
               {loading || !data ? "..." : data.summary.totalBookings}
             </p>
             <p className="mt-1 text-[11px] text-slate-400">
@@ -295,11 +379,11 @@ export function AnalyticsView({
         </Card>
 
         <Card>
-          <CardContent className="p-5">
+          <CardContent className="p-3.5 sm:p-5">
             <p className="text-xs font-medium text-slate-500">
               Cancelled Reservations
             </p>
-            <p className="mt-1 text-2xl font-bold text-rose-700">
+            <p className="mt-1 text-lg font-bold text-rose-700 sm:text-2xl">
               {loading || !data ? "..." : data.summary.cancelledBookings}
             </p>
             <p className="mt-1 text-[11px] text-slate-400">
@@ -318,12 +402,15 @@ export function AnalyticsView({
               Confirmed, pending, and cancelled bookings by month
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-80">
+          <CardContent className="h-80 pl-3 sm:pl-6">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data?.monthlyBookings ?? []}>
+              <LineChart
+                data={data?.monthlyBookings ?? []}
+                margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis width={28} allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line
@@ -366,12 +453,16 @@ export function AnalyticsView({
               Actual recorded payment collections in LKR
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-80">
+          <CardContent className="h-80 pl-3 sm:pl-6">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data?.monthlyRevenue ?? []}>
+              <BarChart
+                data={data?.monthlyRevenue ?? []}
+                margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis
+                  width={42}
                   tick={{ fontSize: 11 }}
                   tickFormatter={(v) => `${Math.round(Number(v) / 1000)}k`}
                 />
@@ -464,10 +555,13 @@ export function AnalyticsView({
 
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data?.monthlyBookings ?? []}>
+                <BarChart
+                  data={data?.monthlyBookings ?? []}
+                  margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <YAxis width={28} allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar
@@ -491,7 +585,7 @@ export function AnalyticsView({
 
       {/* Payment Method Breakdown Card */}
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Payment Method Breakdown</CardTitle>
             <CardDescription>
@@ -499,8 +593,9 @@ export function AnalyticsView({
             </CardDescription>
           </div>
           <Button
-            variant="outline"
+            variant="primary"
             size="sm"
+            className="self-start shrink-0 whitespace-nowrap sm:self-auto"
             onClick={handleExportExcel}
             disabled={!data}
           >
