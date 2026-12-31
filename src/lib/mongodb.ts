@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { MongoClient, type Db } from "mongodb";
 
-const DEFAULT_DB_NAME = "nk_wedding_hall";
+const DEFAULT_DB_NAME = "NK_HALL";
 
 declare global {
   // Preserve MongoClient across hot reloads in Next.js development mode
