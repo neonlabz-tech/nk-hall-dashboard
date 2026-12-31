@@ -3,10 +3,13 @@ import type { PagePermissionKey, SessionUser, UserRole } from "@/types";
 
 export const SESSION_COOKIE_NAME = "nk_hall_session";
 
-const JWT_SECRET =
-  process.env.JWT_SECRET ||
-  process.env.AUTH_SECRET ||
-  "nk-wedding-hall-dashboard-secret-key-2026";
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET || process.env.AUTH_SECRET;
+  if (!secret) {
+    throw new Error("Missing AUTH_SECRET environment variable.");
+  }
+  return secret;
+}
 
 interface JwtHeader {
   alg?: string;
@@ -55,7 +58,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 async function signJwtInputEdge(signingInput: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(JWT_SECRET),
+    encoder.encode(getJwtSecret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]

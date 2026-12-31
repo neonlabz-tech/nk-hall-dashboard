@@ -4,17 +4,27 @@ import { getDefaultPagesForRole } from "@/config/navigation";
 import type { PagePermissionKey, SessionUser, UserRole } from "@/types";
 
 export const SESSION_COOKIE_NAME = "nk_hall_session";
-const SESSION_SECRET =
-  process.env.JWT_SECRET ||
-  process.env.AUTH_SECRET ||
-  "nk-wedding-hall-dashboard-secret-key-2026";
-const PASSWORD_SECRET =
-  process.env.PASSWORD_SECRET || "nk-wedding-hall-dashboard-secret-key-2026";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+function getSessionSecret(): string {
+  const secret = process.env.JWT_SECRET || process.env.AUTH_SECRET;
+  if (!secret) {
+    throw new Error("Missing AUTH_SECRET environment variable.");
+  }
+  return secret;
+}
+
+function getPasswordSecret(): string {
+  const secret = process.env.PASSWORD_SECRET || process.env.AUTH_SECRET;
+  if (!secret) {
+    throw new Error("Missing PASSWORD_SECRET or AUTH_SECRET environment variable.");
+  }
+  return secret;
+}
 
 export function hashPassword(password: string): string {
   return crypto
-    .createHmac("sha256", PASSWORD_SECRET)
+    .createHmac("sha256", getPasswordSecret())
     .update(password)
     .digest("hex");
 }
@@ -56,7 +66,7 @@ export function signSessionToken(user: SessionUser): string {
   );
   const signingInput = `${encodedHeader}.${encodedPayload}`;
   const signature = crypto
-    .createHmac("sha256", SESSION_SECRET)
+    .createHmac("sha256", getSessionSecret())
     .update(signingInput)
     .digest("base64url");
 
@@ -78,7 +88,7 @@ export function verifySessionToken(token: string): SessionUser | null {
     }
 
     const expectedSig = crypto
-      .createHmac("sha256", SESSION_SECRET)
+      .createHmac("sha256", getSessionSecret())
       .update(`${encodedHeader}.${encodedPayload}`)
       .digest("base64url");
 
