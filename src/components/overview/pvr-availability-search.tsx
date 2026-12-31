@@ -178,7 +178,7 @@ export function PvrAvailabilitySearch({
             </button>
 
             {datePickerOpen && (
-              <div className="absolute top-full left-0 z-30 mt-1.5 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+              <div className="absolute top-full left-0 z-30 mt-1.5 w-72 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
                 <div className="mb-2 flex items-center justify-between">
                   <button
                     type="button"

@@ -299,7 +299,7 @@ export function DashboardShell({
       {/* Main Content Area */}
       <div
         className={cn(
-          "flex min-h-screen flex-1 flex-col transition-all duration-200",
+          "flex min-h-screen min-w-0 flex-1 flex-col transition-all duration-200",
           collapsed ? "lg:pl-[74px]" : "lg:pl-64"
         )}
       >

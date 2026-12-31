@@ -27,7 +27,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
-import { PaginationBar, paginateItems } from "@/components/ui/pagination";
+import {
+  DEFAULT_PAGE_SIZE,
+  PaginationBar,
+  paginateItems,
+} from "@/components/ui/pagination";
 import { useToast } from "@/components/ui/toast";
 
 interface CustomerRow extends Customer {
@@ -41,14 +45,25 @@ export function CustomersView() {
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
   const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const updatePageSize = () => {
+      setPageSize(mq.matches ? 7 : DEFAULT_PAGE_SIZE);
+    };
+    updatePageSize();
+    mq.addEventListener("change", updatePageSize);
+    return () => mq.removeEventListener("change", updatePageSize);
+  }, []);
 
   React.useEffect(() => {
     setCurrentPage(1);
   }, [search]);
 
   const { paginatedItems: paginatedCustomers, safePage } = React.useMemo(
-    () => paginateItems(customers, currentPage),
-    [customers, currentPage]
+    () => paginateItems(customers, currentPage, pageSize),
+    [customers, currentPage, pageSize]
   );
 
   // Add / Edit modal
@@ -348,6 +363,7 @@ export function CustomersView() {
             <PaginationBar
               currentPage={safePage}
               totalItems={customers.length}
+              pageSize={pageSize}
               itemLabel="customers"
               onPageChange={setCurrentPage}
             />

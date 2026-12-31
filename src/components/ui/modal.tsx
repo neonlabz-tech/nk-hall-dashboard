@@ -72,7 +72,13 @@ export function Modal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className={cn(noScroll ? "overflow-hidden p-5" : "overflow-y-auto p-6")}>
+        <div
+          className={cn(
+            noScroll
+              ? "overflow-y-auto md:overflow-hidden p-5"
+              : "overflow-y-auto p-6"
+          )}
+        >
           {children}
         </div>
       </div>

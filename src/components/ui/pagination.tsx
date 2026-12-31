@@ -60,7 +60,7 @@ export function PaginationBar({
         {itemLabel}
       </span>
 
-      <div className="flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-1">
         <Button
           type="button"
           variant="outline"

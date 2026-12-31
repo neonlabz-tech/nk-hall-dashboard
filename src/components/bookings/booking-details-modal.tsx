@@ -157,7 +157,7 @@ export function BookingDetailsModal({
 
           {/* Payment Summary & History */}
           <div className="space-y-2.5">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <p className="text-[11px] text-slate-500">Total Amount</p>
                 <p className="mt-0.5 text-sm font-bold text-[#0F2942]">

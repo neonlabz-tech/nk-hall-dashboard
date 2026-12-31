@@ -577,7 +577,7 @@ export function PaymentsView({
           </div>
 
           {selectedBooking && (
-            <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-3 sm:gap-3">
               <div>
                 <p className="text-slate-500">Total Booking</p>
                 <p className="font-bold text-[#0F2942]">

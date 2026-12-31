@@ -72,7 +72,7 @@ export function HallAvailabilityCalendar({
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="flex-row items-center justify-between space-y-0 bg-slate-50/70">
+      <CardHeader className="flex-col gap-3 space-y-0 bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="flex items-center gap-2">
             <span className="inline-flex h-6 items-center rounded-md bg-[#0F2942] px-2 text-[11px] font-semibold tracking-wide text-white">
@@ -85,7 +85,7 @@ export function HallAvailabilityCalendar({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+        <div className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white p-0.5 sm:w-auto">
           <button
             type="button"
             onClick={() => setViewDate(new Date(year, month - 1, 1))}
@@ -121,10 +121,14 @@ export function HallAvailabilityCalendar({
           <div className="grid grid-cols-7 gap-px bg-slate-200/80">
             {cells.map((cell, idx) => {
               if (!cell.day || !cell.iso) {
+                const isTrailingEmpty = idx >= firstDayOfWeek + daysInMonth;
                 return (
                   <div
                     key={`empty-${idx}`}
-                    className="h-14 bg-slate-50/60"
+                    className={cn(
+                      "h-14",
+                      isTrailingEmpty ? "bg-white" : "bg-slate-50/60"
+                    )}
                   />
                 );
               }

@@ -6,7 +6,6 @@ import {
   Edit3,
   Eye,
   Plus,
-  RotateCcw,
   Search,
   Trash2,
 } from "lucide-react";
@@ -98,15 +97,6 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
     return () => clearTimeout(t);
   }, [loadBookings]);
 
-  function resetFilters() {
-    setSearch("");
-    setEventType("");
-    setHall("");
-    setEventDate("");
-    setPaymentStatus("");
-    setBookingStatus("");
-  }
-
   async function confirmStatusUpdate() {
     if (!statusConfirm) return;
     setActionLoading(true);
@@ -157,8 +147,8 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
       {/* Top Action Bar & Filters */}
       <Card>
         <CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[240px]">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 min-w-0">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
@@ -168,30 +158,25 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="md" onClick={resetFilters}>
-                <RotateCcw className="h-4 w-4" />
-                Reset
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  setEditingBooking(null);
-                  setFormOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Create New Booking
-              </Button>
-            </div>
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full sm:w-auto shrink-0"
+              onClick={() => {
+                setEditingBooking(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Create New Booking
+            </Button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-5">
             <Select
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             >
               <option value="">All Event Types</option>
               {EVENT_TYPES.map((t) => (
@@ -204,7 +189,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
             <Select
               value={hall}
               onChange={(e) => setHall(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             >
               <option value="">All Halls (NK1 &amp; NK2)</option>
               <option value="NK1">Hall NK1</option>
@@ -215,13 +200,13 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               type="date"
               value={eventDate}
               onChange={(e) => setEventDate(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             />
 
             <Select
               value={paymentStatus}
               onChange={(e) => setPaymentStatus(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             >
               <option value="">All Payment Statuses</option>
               <option value="Paid">Paid</option>
@@ -229,17 +214,19 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               <option value="Unpaid">Unpaid</option>
             </Select>
 
-            <Select
-              value={bookingStatus}
-              onChange={(e) => setBookingStatus(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
-            >
-              <option value="">All Booking Statuses</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="Pending">Pending</option>
-              <option value="Hold">Hold</option>
-              <option value="Cancelled">Cancelled</option>
-            </Select>
+            <div className="col-span-2 md:col-span-1">
+              <Select
+                value={bookingStatus}
+                onChange={(e) => setBookingStatus(e.target.value)}
+                className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              >
+                <option value="">All Booking Statuses</option>
+                <option value="Confirmed">Confirmed</option>
+                <option value="Pending">Pending</option>
+                <option value="Hold">Hold</option>
+                <option value="Cancelled">Cancelled</option>
+              </Select>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -248,7 +235,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full table-fixed text-left text-xs">
+            <table className="w-full min-w-[920px] table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="w-[12%] px-3 py-3">Booking</th>
