@@ -29,7 +29,6 @@ import { Select } from "@/components/ui/select";
 import { BookingDetailsModal } from "@/components/bookings/booking-details-modal";
 import { TamilBookingFormModal } from "@/components/bookings/tamil-booking-form-modal";
 import { HallAvailabilityCalendar } from "@/components/overview/hall-availability-calendar";
-import { PvrAvailabilitySearch } from "@/components/overview/pvr-availability-search";
 
 export function OverviewView() {
   const [bookings, setBookings] = React.useState<Booking[]>([]);
@@ -188,19 +187,6 @@ export function OverviewView() {
           );
         })}
       </div>
-
-      {/* Clean Hall Availability Search */}
-      <PvrAvailabilitySearch
-        bookings={bookings}
-        onBookNow={({ eventType, hall, eventDate }) =>
-          setBookingModalState({
-            open: true,
-            eventType,
-            hall,
-            eventDate,
-          })
-        }
-      />
 
       {/* Separate NK1 and NK2 Availability Calendars */}
       <div className="grid gap-6 xl:grid-cols-2">

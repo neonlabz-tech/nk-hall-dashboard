@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   if (bookingStatus) filter.bookingStatus = bookingStatus;
 
   const [rawBookings, rawEventConfigs] = await Promise.all([
-    cols.bookings.find(filter).sort({ eventDate: -1 }).toArray(),
+    cols.bookings.find(filter).sort({ id: -1 }).toArray(),
     cols.eventConfigs.find({}).toArray(),
   ]);
 

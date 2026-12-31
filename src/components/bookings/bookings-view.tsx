@@ -5,7 +5,6 @@ import {
   Ban,
   Edit3,
   Eye,
-  Plus,
   Printer,
   RotateCcw,
   Search,
@@ -18,6 +17,8 @@ import type {
   Booking,
   BookingStatus,
   EventCategoryConfig,
+  EventTypeKey,
+  HallCode,
   UserRole,
 } from "@/types";
 import {
@@ -32,12 +33,24 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { BookingDetailsModal } from "@/components/bookings/booking-details-modal";
 import { TamilBookingFormModal } from "@/components/bookings/tamil-booking-form-modal";
+import { HallAvailabilityCalendar } from "@/components/overview/hall-availability-calendar";
+import { PvrAvailabilitySearch } from "@/components/overview/pvr-availability-search";
 
 export function BookingsView({ userRole }: { userRole: UserRole }) {
   const { showToast } = useToast();
   const [bookings, setBookings] = React.useState<Booking[]>([]);
+  const [allBookings, setAllBookings] = React.useState<Booking[]>([]);
   const [eventConfigs, setEventConfigs] = React.useState<EventCategoryConfig[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [quickBookDefaults, setQuickBookDefaults] = React.useState<{
+    eventType: EventTypeKey;
+    hall: HallCode;
+    eventDate: string;
+  }>({
+    eventType: "Hindu Wedding",
+    hall: "NK1",
+    eventDate: "",
+  });
 
   // Filters
   const [search, setSearch] = React.useState("");
@@ -71,7 +84,11 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
       if (paymentStatus) params.set("paymentStatus", paymentStatus);
       if (bookingStatus) params.set("bookingStatus", bookingStatus);
 
-      const res = await fetch(`/api/bookings?${params.toString()}`);
+      const queryStr = params.toString();
+      const [res, allRes] = await Promise.all([
+        fetch(`/api/bookings?${queryStr}`),
+        queryStr ? fetch("/api/bookings") : Promise.resolve(null),
+      ]);
       if (!res.ok) return;
       const data = (await res.json()) as {
         bookings: Booking[];
@@ -79,6 +96,12 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
       };
       setBookings(data.bookings);
       setEventConfigs(data.eventConfigs);
+      if (allRes && allRes.ok) {
+        const allData = (await allRes.json()) as { bookings: Booking[] };
+        setAllBookings(allData.bookings);
+      } else {
+        setAllBookings(data.bookings);
+      }
     } finally {
       setLoading(false);
     }
@@ -168,8 +191,54 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Top Action Bar & Filters */}
+    <div className="space-y-6">
+      {/* Hall Availability & Quick Booking */}
+      <PvrAvailabilitySearch
+        bookings={allBookings}
+        onBookNow={({ eventType: selectedType, hall: selectedHall, eventDate: selectedDate }) => {
+          setEditingBooking(null);
+          setQuickBookDefaults({
+            eventType: selectedType,
+            hall: selectedHall,
+            eventDate: selectedDate,
+          });
+          setFormOpen(true);
+        }}
+      />
+
+      {/* Separate NK1 and NK2 Availability Calendars */}
+      <div className="grid gap-6 xl:grid-cols-2">
+        <HallAvailabilityCalendar
+          hall="NK1"
+          bookings={allBookings}
+          onSelectBookedDate={(b) => setDetailsId(b.id)}
+          onSelectAvailableDate={(selectedHall, selectedDate) => {
+            setEditingBooking(null);
+            setQuickBookDefaults({
+              eventType: "Hindu Wedding",
+              hall: selectedHall,
+              eventDate: selectedDate,
+            });
+            setFormOpen(true);
+          }}
+        />
+        <HallAvailabilityCalendar
+          hall="NK2"
+          bookings={allBookings}
+          onSelectBookedDate={(b) => setDetailsId(b.id)}
+          onSelectAvailableDate={(selectedHall, selectedDate) => {
+            setEditingBooking(null);
+            setQuickBookDefaults({
+              eventType: "Hindu Wedding",
+              hall: selectedHall,
+              eventDate: selectedDate,
+            });
+            setFormOpen(true);
+          }}
+        />
+      </div>
+
+      {/* Existing Bookings Search & Filters */}
       <Card>
         <CardContent className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -179,7 +248,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by Booking ID, Customer Name, Event Name, or Phone..."
+                placeholder="Search existing bookings by ID, Customer Name, Event Name, or Phone..."
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
               />
             </div>
@@ -187,17 +256,6 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               <Button variant="outline" size="md" onClick={resetFilters}>
                 <RotateCcw className="h-4 w-4" />
                 Reset
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => {
-                  setEditingBooking(null);
-                  setFormOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Create New Booking
               </Button>
             </div>
           </div>
@@ -459,6 +517,9 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
           setEditingBooking(null);
         }}
         eventConfigs={eventConfigs}
+        initialEventType={quickBookDefaults.eventType}
+        initialHall={quickBookDefaults.hall}
+        initialDate={quickBookDefaults.eventDate}
         editingBooking={editingBooking}
         onSaved={() => loadBookings()}
       />
