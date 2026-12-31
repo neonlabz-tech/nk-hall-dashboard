@@ -9,6 +9,9 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit"
   },
+   "pnpm": {
+    "onlyBuiltDependencies": ["core-js"]
+  },
   "dependencies": {
     "clsx": "^2.1.1",
     "html2canvas": "^1.4.1",
