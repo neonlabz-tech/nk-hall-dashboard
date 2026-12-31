@@ -19,7 +19,7 @@ export type PaymentType = "Full Payment" | "Half Payment";
 export type PaymentMethod = "Card" | "Cash" | "Bank Transfer";
 
 export type EventTypeKey =
-  | "Tamil Wedding"
+  | "Hindu Wedding"
   | "Christian Wedding"
   | "Birthday Party"
   | "Puberty Function"

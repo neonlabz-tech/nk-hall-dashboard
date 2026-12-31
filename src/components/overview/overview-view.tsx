@@ -52,7 +52,7 @@ export function OverviewView() {
     eventDate: string;
   }>({
     open: false,
-    eventType: "Tamil Wedding",
+    eventType: "Hindu Wedding",
     hall: "NK1",
     eventDate: getTodayISO(),
   });
@@ -211,7 +211,7 @@ export function OverviewView() {
           onSelectAvailableDate={(selectedHall, selectedDate) =>
             setBookingModalState({
               open: true,
-              eventType: "Tamil Wedding",
+              eventType: "Hindu Wedding",
               hall: selectedHall,
               eventDate: selectedDate,
             })
@@ -224,7 +224,7 @@ export function OverviewView() {
           onSelectAvailableDate={(selectedHall, selectedDate) =>
             setBookingModalState({
               open: true,
-              eventType: "Tamil Wedding",
+              eventType: "Hindu Wedding",
               hall: selectedHall,
               eventDate: selectedDate,
             })

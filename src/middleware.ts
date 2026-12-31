@@ -8,7 +8,7 @@ import {
 } from "@/lib/session-token";
 import type { PagePermissionKey } from "@/types";
 
-const PUBLIC_PATHS = ["/login", "/api/auth/login"];
+const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/public"];
 
 function resolveRequiredPageKey(pathname: string): PagePermissionKey | null {
   if (pathname === "/") {

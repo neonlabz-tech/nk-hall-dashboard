@@ -1,7 +1,7 @@
 import type { EventCategoryConfig, EventTypeKey } from "@/types";
 
 export const EVENT_TYPES: EventTypeKey[] = [
-  "Tamil Wedding",
+  "Hindu Wedding",
   "Christian Wedding",
   "Birthday Party",
   "Puberty Function",
@@ -16,29 +16,49 @@ export const EVENT_TIME_SLOTS_TAMIL = [
   { value: "07:00 AM - 10:00 PM", tamilLabel: "முழு நாள் நிகழ்வு (07:00 AM - 10:00 PM)" },
 ];
 
+export const FEAST_MENU_OPTIONS = [
+  "சன்குவிக்க்",
+  "பூந்தி",
+  "கலைவாணி",
+  "பொன்னி",
+  "பருப்பு",
+  "குழம்பு",
+  "கத்தரிக்காய் பிரட்டல்கறி",
+  "கத்தரிக்காய் சட்னி",
+  "உருளைக்கிழங்கு",
+  "மரவள்ளி + பூசணிகறி",
+  "வல்லாரை",
+  "பொன்னாங்காணி",
+];
+
+export const SAMBAL_OPTIONS = [
+  "அன்னாசி + வெங்காயம் + கெக்கிரிக்காய் + தக்காளி + ப.மிளகாய்",
+  "கரட் சம்பல்",
+  "தயிர் + வெங்காயம் + ப.மிளகாய் + தக்காளி + கெக்கிரிக்காய்",
+  "வெங்காயம் + சோஸ்",
+];
+
 export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
   {
-    id: "evt-tamil-wedding",
-    eventType: "Tamil Wedding",
-    tamilTitle: "தமிழ் திருமண மண்டப முன்பதிவு படிவம்",
-    tamilDescription: "தமிழ் மரபுப்படி நடைபெறும் திருமண நிகழ்விற்கான அனைத்து விவரங்களையும் துல்லியமாகப் பூர்த்தி செய்யவும்.",
-    tamilInstructions: "தயவுசெய்து மணமகள் மற்றும் மணமகன் பெயர்கள், நிகழ்வு திகதி, மண்டபம் மற்றும் தொடர்பு விவரங்களைத் தெளிவாக உள்ளிடவும். கட்டாயமான புலங்கள் (*) எனக் குறிக்கப்பட்டுள்ளன.",
+    id: "evt-hindu-wedding",
+    eventType: "Hindu Wedding",
+    tamilTitle: "இந்து திருமண மண்டப முன்பதிவு படிவம்",
+    tamilDescription: "NK என்.கே மண்டபம் — இந்து திருமண விண்ணப்பப் படிவம்",
+    tamilInstructions: "",
     defaultBasePrice: 450000,
     active: true,
     fields: [
       {
-        key: "brideName",
-        tamilLabel: "மணமகள் பெயர்",
-        tamilPlaceholder: "மணமகளின் முழுப் பெயரை உள்ளிடவும்",
-        tamilDescription: "திருமண அழைப்பிதழில் இடம்பெறும் மணமகள் பெயர்",
+        key: "groomName",
+        tamilLabel: "மணமகன் பெயர் (மகன்)",
+        tamilPlaceholder: "மணமகனின் முழுப் பெயர்",
         type: "text",
         required: true,
       },
       {
-        key: "groomName",
-        tamilLabel: "மணமகன் பெயர்",
-        tamilPlaceholder: "மணமகனின் முழுப் பெயரை உள்ளிடவும்",
-        tamilDescription: "திருமண அழைப்பிதழில் இடம்பெறும் மணமகன் பெயர்",
+        key: "brideName",
+        tamilLabel: "மணமகள் பெயர் (மகள்)",
+        tamilPlaceholder: "மணமகளின் முழுப் பெயர்",
         type: "text",
         required: true,
       },
@@ -48,24 +68,22 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
     id: "evt-christian-wedding",
     eventType: "Christian Wedding",
     tamilTitle: "கிறிஸ்தவ திருமண மண்டப முன்பதிவு படிவம்",
-    tamilDescription: "கிறிஸ்தவ திருமண வரவேற்பு மற்றும் விருந்து நிகழ்விற்கான முன்பதிவு விவரங்களைப் பதிவு செய்யவும்.",
-    tamilInstructions: "மணமகள், மணமகன் விவரங்கள் மற்றும் விருந்து ஏற்பாடுகளுக்கான சிறப்புத் தேவைகளைக் கீழே உள்ளிடவும்.",
+    tamilDescription: "NK என்.கே மண்டபம் — கிறிஸ்தவ திருமண விண்ணப்பப் படிவம்",
+    tamilInstructions: "",
     defaultBasePrice: 425000,
     active: true,
     fields: [
       {
-        key: "brideName",
-        tamilLabel: "மணமகள் பெயர்",
-        tamilPlaceholder: "மணமகளின் முழுப் பெயரை உள்ளிடவும்",
-        tamilDescription: "மணமகளின் முழுப் பெயர்",
+        key: "groomName",
+        tamilLabel: "மணமகன் பெயர் (மகன்)",
+        tamilPlaceholder: "மணமகனின் முழுப் பெயர்",
         type: "text",
         required: true,
       },
       {
-        key: "groomName",
-        tamilLabel: "மணமகன் பெயர்",
-        tamilPlaceholder: "மணமகனின் முழுப் பெயரை உள்ளிடவும்",
-        tamilDescription: "மணமகனின் முழுப் பெயர்",
+        key: "brideName",
+        tamilLabel: "மணமகள் பெயர் (மகள்)",
+        tamilPlaceholder: "மணமகளின் முழுப் பெயர்",
         type: "text",
         required: true,
       },
@@ -75,8 +93,8 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
     id: "evt-birthday",
     eventType: "Birthday Party",
     tamilTitle: "பிறந்தநாள் விழா மண்டப முன்பதிவு படிவம்",
-    tamilDescription: "பிறந்தநாள் கொண்டாட்டத்திற்கான மண்டப முன்பதிவு மற்றும் விருந்தினர் விவரங்களைப் பூர்த்தி செய்யவும்.",
-    tamilInstructions: "பிறந்தநாள் கொண்டாடுபவரின் பெயர், வயது மற்றும் அலங்காரத் தேவைகளைத் தெளிவாகக் குறிப்பிடவும்.",
+    tamilDescription: "NK என்.கே மண்டபம் — பிறந்தநாள் விழா விண்ணப்பம்",
+    tamilInstructions: "",
     defaultBasePrice: 175000,
     active: true,
     fields: [
@@ -84,15 +102,13 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
         key: "birthdayPersonName",
         tamilLabel: "பிறந்தநாள் கொண்டாடுபவர் பெயர்",
         tamilPlaceholder: "பிறந்தநாள் கொண்டாடுபவரின் பெயரை உள்ளிடவும்",
-        tamilDescription: "விழாவின் முக்கிய நபரின் பெயர்",
         type: "text",
         required: true,
       },
       {
         key: "age",
         tamilLabel: "வயது",
-        tamilPlaceholder: "உதாரணம்: 1, 16, 25, 50",
-        tamilDescription: "கொண்டாடப்படும் பிறந்தநாள் வயது",
+        tamilPlaceholder: "உதாரணம்: 1, 16, 25",
         type: "number",
         required: true,
       },
@@ -102,8 +118,8 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
     id: "evt-puberty",
     eventType: "Puberty Function",
     tamilTitle: "பூப்புனித நீராட்டு விழா முன்பதிவு படிவம்",
-    tamilDescription: "பூப்புனித நீராட்டு விழாவிற்கான மண்டப முன்பதிவு விவரங்களைப் பதிவு செய்யவும்.",
-    tamilInstructions: "விழா நாயகியின் பெயர், பெற்றோர் அல்லது பாதுகாவலர் பெயர் மற்றும் சடங்கு நேர விவரங்களை உள்ளிடவும்.",
+    tamilDescription: "NK என்.கே மண்டபம் — பூப்புனித நீராட்டு விழா விண்ணப்பம்",
+    tamilInstructions: "",
     defaultBasePrice: 320000,
     active: true,
     fields: [
@@ -111,15 +127,13 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
         key: "functionPersonName",
         tamilLabel: "விழா நாயகி பெயர்",
         tamilPlaceholder: "விழா நாயகியின் முழுப் பெயரை உள்ளிடவும்",
-        tamilDescription: "பூப்புனித நீராட்டு விழா நாயகியின் பெயர்",
         type: "text",
         required: true,
       },
       {
         key: "parentGuardianName",
         tamilLabel: "பெற்றோர் / பாதுகாவலர் பெயர்",
-        tamilPlaceholder: "தந்தை / தாய் அல்லது பாதுகாவலர் பெயரை உள்ளிடவும்",
-        tamilDescription: "நிகழ்வை ஏற்பாடு செய்யும் பெற்றோர் அல்லது பாதுகாவலர் பெயர்",
+        tamilPlaceholder: "தந்தை / தாய் அல்லது பாதுகாவலர் பெயர்",
         type: "text",
         required: true,
       },
@@ -129,8 +143,8 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
     id: "evt-other",
     eventType: "Other Events",
     tamilTitle: "பிற நிகழ்வுகள் மண்டப முன்பதிவு படிவம்",
-    tamilDescription: "குடும்ப விழாக்கள், நிச்சயதார்த்தம், சந்திப்புகள் போன்ற பிற நிகழ்வுகளுக்கான முன்பதிவு படிவம்.",
-    tamilInstructions: "நிகழ்வின் பெயர் மற்றும் தேவையான வசதிகளைக் கீழே தெளிவாக உள்ளிடவும்.",
+    tamilDescription: "NK என்.கே மண்டபம் — பிற நிகழ்வு விண்ணப்பம்",
+    tamilInstructions: "",
     defaultBasePrice: 220000,
     active: true,
     fields: [
@@ -138,7 +152,6 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
         key: "customEventTitle",
         tamilLabel: "நிகழ்வின் பெயர்",
         tamilPlaceholder: "உதாரணம்: நிச்சயதார்த்தம் / குடும்ப விழா",
-        tamilDescription: "நடைபெறவுள்ள நிகழ்வின் தலைப்பு",
         type: "text",
         required: true,
       },
@@ -146,7 +159,6 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
         key: "organizerName",
         tamilLabel: "ஏற்பாட்டாளர் பெயர்",
         tamilPlaceholder: "நிகழ்வு ஏற்பாட்டாளரின் பெயரை உள்ளிடவும்",
-        tamilDescription: "முதன்மை ஏற்பாட்டாளரின் பெயர்",
         type: "text",
         required: true,
       },
@@ -156,8 +168,8 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
     id: "evt-special",
     eventType: "Special events",
     tamilTitle: "சிறப்பு நிகழ்வுகள் மண்டப முன்பதிவு படிவம்",
-    tamilDescription: "சிறப்பு விருந்துகள், கலாச்சார நிகழ்ச்சிகள் மற்றும் நிறுவன விழாக்களுக்கான முன்பதிவு படிவம்.",
-    tamilInstructions: "சிறப்பு நிகழ்வின் தலைப்பு, ஏற்பாட்டாளர் விவரம் மற்றும் மேடை / ஒலி அமைப்புத் தேவைகளைக் குறிப்பிடவும்.",
+    tamilDescription: "NK என்.கே மண்டபம் — சிறப்பு நிகழ்வு விண்ணப்பம்",
+    tamilInstructions: "",
     defaultBasePrice: 350000,
     active: true,
     fields: [
@@ -165,18 +177,28 @@ export const DEFAULT_EVENT_CONFIGS: EventCategoryConfig[] = [
         key: "specialEventTitle",
         tamilLabel: "சிறப்பு நிகழ்வின் தலைப்பு",
         tamilPlaceholder: "சிறப்பு நிகழ்வின் பெயரை உள்ளிடவும்",
-        tamilDescription: "அழைப்பிதழ் அல்லது அறிவிப்பில் உள்ள நிகழ்வு பெயர்",
         type: "text",
         required: true,
       },
       {
         key: "chiefHostName",
         tamilLabel: "முதன்மை அமைப்பாளர் / நிறுவனம்",
-        tamilPlaceholder: "அமைப்பாளர் அல்லது நிறுவனத்தின் பெயரை உள்ளிடவும்",
-        tamilDescription: "நிகழ்வை நடத்தும் நபர் அல்லது அமைப்பு",
+        tamilPlaceholder: "அமைப்பாளர் அல்லது நிறுவனத்தின் பெயர்",
         type: "text",
         required: true,
       },
     ],
   },
 ];
+
+export function isWeddingEventType(eventType: string): boolean {
+  return (
+    eventType === "Hindu Wedding" ||
+    eventType === "Christian Wedding" ||
+    eventType === "Tamil Wedding"
+  );
+}
+
+export function isHinduWeddingEventType(eventType: string): boolean {
+  return eventType === "Hindu Wedding" || eventType === "Tamil Wedding";
+}
