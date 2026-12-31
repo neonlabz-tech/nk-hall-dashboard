@@ -12,6 +12,7 @@ interface ModalProps {
   size?: "md" | "lg" | "xl" | "2xl";
   tamilHeader?: boolean;
   noScroll?: boolean;
+  headerActions?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -23,6 +24,7 @@ export function Modal({
   size = "lg",
   tamilHeader = false,
   noScroll = false,
+  headerActions,
   children,
 }: ModalProps) {
   React.useEffect(() => {
@@ -63,14 +65,17 @@ export function Modal({
               <p className="mt-1 text-xs text-slate-300">{description}</p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
-            aria-label="Close modal"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {headerActions}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+              aria-label="Close modal"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
         <div
           className={cn(

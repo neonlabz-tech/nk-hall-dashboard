@@ -6,11 +6,13 @@ import {
   Edit3,
   Eye,
   Plus,
+  Printer,
   Search,
   Trash2,
 } from "lucide-react";
-import { EVENT_TYPES } from "@/config/event-forms";
+import { EVENT_TYPES, isHinduWeddingEventType } from "@/config/event-forms";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { printNKApplicationForm } from "@/lib/print-booking-form";
 import type {
   Booking,
   BookingStatus,
@@ -139,6 +141,30 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
       loadBookings();
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function handlePrintBooking(bookingId: string) {
+    try {
+      const res = await fetch(`/api/bookings/${bookingId}`);
+      if (!res.ok) {
+        showToast("Unable to load booking for printing.", "error");
+        return;
+      }
+      const data = (await res.json()) as {
+        booking?: Booking;
+        customer?: import("@/types").Customer | null;
+        payments?: import("@/types").PaymentRecord[];
+      };
+      if (!data.booking) return;
+      printNKApplicationForm({
+        booking: data.booking,
+        customer: data.customer ?? null,
+        payments: data.payments ?? [],
+        includeGurukkalPage: isHinduWeddingEventType(data.booking.eventType),
+      });
+    } catch {
+      showToast("Failed to open print preview.", "error");
     }
   }
 
@@ -367,6 +393,15 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="h-7 w-7 text-[#0F2942]"
+                            title="Print / Download PDF Form"
+                            onClick={() => handlePrintBooking(b.id)}
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             className="h-7 w-7"
                             title="Edit Booking"
                             onClick={() => {
@@ -437,6 +472,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
       <BookingDetailsModal
         bookingId={detailsId}
         onClose={() => setDetailsId(null)}
+        onUpdated={() => loadBookings()}
       />
 
       <ConfirmDialog

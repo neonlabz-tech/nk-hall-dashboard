@@ -28,7 +28,7 @@ export function PvrAvailabilitySearch({
   onBookNow,
 }: PvrAvailabilitySearchProps) {
   const todayIso = getTodayISO();
-  const [eventType, setEventType] = React.useState<EventTypeKey>("Tamil Wedding");
+  const [eventType, setEventType] = React.useState<EventTypeKey>("Hindu Wedding");
   const [hall, setHall] = React.useState<HallCode>("NK1");
   const [eventDate, setEventDate] = React.useState(todayIso);
   const [datePickerOpen, setDatePickerOpen] = React.useState(false);
