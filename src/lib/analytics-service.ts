@@ -11,9 +11,21 @@ export function resolveAnalyticsDateBounds(
   const fmt = (d: Date) =>
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+  if (range === "all") {
+    return { from: "", to: "", label: "All Time" };
+  }
   if (range === "today") {
     const today = fmt(now);
     return { from: today, to: today, label: "Today" };
+  }
+  if (range === "this_week") {
+    const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon, ...
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return { from: fmt(monday), to: fmt(sunday), label: "This Week" };
   }
   if (range === "this_month") {
     const from = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
@@ -37,20 +49,26 @@ export function resolveAnalyticsDateBounds(
 
 export async function buildAnalyticsData(
   role: UserRole,
-  range = "this_year",
+  range = "all",
   start?: string,
   end?: string
 ) {
   const bounds = resolveAnalyticsDateBounds(range, start, end);
   const cols = await getCollections();
 
-  const [rawBookings, rawPayments] = await Promise.all([
-    cols.bookings
-      .find({ eventDate: { $gte: bounds.from, $lte: bounds.to } })
-      .toArray(),
-    cols.payments
-      .find({ paymentDate: { $gte: bounds.from, $lte: bounds.to } })
-      .toArray(),
+  const bookingFilter =
+    bounds.from && bounds.to
+      ? { eventDate: { $gte: bounds.from, $lte: bounds.to } }
+      : {};
+  const paymentFilter =
+    bounds.from && bounds.to
+      ? { paymentDate: { $gte: bounds.from, $lte: bounds.to } }
+      : {};
+
+  const [rawBookings, rawPayments, allBookingHalls] = await Promise.all([
+    cols.bookings.find(bookingFilter).toArray(),
+    cols.payments.find(paymentFilter).toArray(),
+    cols.bookings.find({}, { projection: { id: 1, hall: 1 } }).toArray(),
   ]);
 
   const filteredBookings = rawBookings.map(stripMongoId);
@@ -170,14 +188,13 @@ export async function buildAnalyticsData(
 
   const nk1Bookings = activeBookings.filter((b) => b.hall === "NK1");
   const nk2Bookings = activeBookings.filter((b) => b.hall === "NK2");
-  const nk1Ids = new Set(nk1Bookings.map((b) => b.id));
-  const nk2Ids = new Set(nk2Bookings.map((b) => b.id));
+  const hallByBookingId = new Map(allBookingHalls.map((b) => [b.id, b.hall]));
 
   const nk1Revenue = filteredPayments
-    .filter((p) => nk1Ids.has(p.bookingId))
+    .filter((p) => hallByBookingId.get(p.bookingId) === "NK1")
     .reduce((sum, p) => sum + p.paymentAmount, 0);
   const nk2Revenue = filteredPayments
-    .filter((p) => nk2Ids.has(p.bookingId))
+    .filter((p) => hallByBookingId.get(p.bookingId) === "NK2")
     .reduce((sum, p) => sum + p.paymentAmount, 0);
 
   const hallComparison = [

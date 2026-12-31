@@ -27,6 +27,7 @@ import type {
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { TimePicker, TimeRangePicker } from "@/components/ui/time-picker";
 import { useToast } from "@/components/ui/toast";
 
 interface TamilBookingFormModalProps {
@@ -816,14 +817,10 @@ export function TamilBookingFormModal({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     வரும் நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimePicker
                     value={eventDetails.groomArrivalTime ?? ""}
-                    onChange={(e) =>
-                      setDetail("groomArrivalTime", e.target.value)
-                    }
-                    placeholder="உதாரணம்: காலை 08:30 AM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("groomArrivalTime", val)}
+                    ariaLabel="வரும் நேரம்"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -900,42 +897,33 @@ export function TamilBookingFormModal({
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     முகூர்த்த நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimeRangePicker
                     value={eventDetails.muhurthamTime ?? ""}
-                    onChange={(e) => setDetail("muhurthamTime", e.target.value)}
-                    placeholder="09:00 AM - 10:30 AM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("muhurthamTime", val)}
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     5Hours AC நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimeRangePicker
                     value={eventDetails.acHoursTime ?? ""}
-                    onChange={(e) => setDetail("acHoursTime", e.target.value)}
-                    placeholder="09:00 AM - 02:00 PM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("acHoursTime", val)}
+                    autoDurationHours={5}
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     மதிய போசனம் ஆரம்பிக்கும் நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimePicker
                     value={eventDetails.lunchStartTime ?? ""}
-                    onChange={(e) =>
-                      setDetail("lunchStartTime", e.target.value)
-                    }
-                    placeholder="12:00 PM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("lunchStartTime", val)}
+                    ariaLabel="மதிய போசனம் ஆரம்பிக்கும் நேரம்"
                   />
                 </div>
                 <div>
@@ -1417,56 +1405,43 @@ export function TamilBookingFormModal({
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     முகூர்த்த நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimeRangePicker
                     value={eventDetails.muhurthamTime ?? ""}
-                    onChange={(e) => setDetail("muhurthamTime", e.target.value)}
-                    placeholder="09:00 AM - 10:30 AM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("muhurthamTime", val)}
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     5Hours AC நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimeRangePicker
                     value={eventDetails.acHoursTime ?? ""}
-                    onChange={(e) => setDetail("acHoursTime", e.target.value)}
-                    placeholder="09:00 AM - 02:00 PM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("acHoursTime", val)}
+                    autoDurationHours={5}
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     கேக் வெட்டுஇருப்பின் நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimePicker
                     value={eventDetails.cakeCuttingTime ?? ""}
-                    onChange={(e) =>
-                      setDetail("cakeCuttingTime", e.target.value)
-                    }
-                    placeholder="11:30 AM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("cakeCuttingTime", val)}
+                    ariaLabel="கேக் வெட்டுஇருப்பின் நேரம்"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     மதிய போசனம் ஆரம்பிக்கும் நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimePicker
                     value={eventDetails.lunchStartTime ?? ""}
-                    onChange={(e) =>
-                      setDetail("lunchStartTime", e.target.value)
-                    }
-                    placeholder="12:30 PM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("lunchStartTime", val)}
+                    ariaLabel="மதிய போசனம் ஆரம்பிக்கும் நேரம்"
                   />
                 </div>
                 <div>
@@ -1873,14 +1848,10 @@ export function TamilBookingFormModal({
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       கேக் வெட்டு நேரம்
                     </label>
-                    <input
-                      type="text"
+                    <TimePicker
                       value={eventDetails.cakeCuttingTime ?? ""}
-                      onChange={(e) =>
-                        setDetail("cakeCuttingTime", e.target.value)
-                      }
-                      placeholder="உதாரணம்: 07:30 PM"
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      onChange={(val) => setDetail("cakeCuttingTime", val)}
+                      ariaLabel="கேக் வெட்டு நேரம்"
                     />
                   </div>
                 )}
@@ -1922,30 +1893,24 @@ export function TamilBookingFormModal({
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     5Hours AC நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimeRangePicker
                     value={eventDetails.acHoursTime ?? ""}
-                    onChange={(e) => setDetail("acHoursTime", e.target.value)}
-                    placeholder="05:00 PM - 10:00 PM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("acHoursTime", val)}
+                    autoDurationHours={5}
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     மதிய / இரவு போசனம் ஆரம்பிக்கும் நேரம்
                   </label>
-                  <input
-                    type="text"
+                  <TimePicker
                     value={eventDetails.lunchStartTime ?? ""}
-                    onChange={(e) =>
-                      setDetail("lunchStartTime", e.target.value)
-                    }
-                    placeholder="12:30 PM / 08:00 PM"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    onChange={(val) => setDetail("lunchStartTime", val)}
+                    ariaLabel="மதிய / இரவு போசனம் ஆரம்பிக்கும் நேரம்"
                   />
                 </div>
                 <div>
