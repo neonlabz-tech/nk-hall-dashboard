@@ -8,6 +8,29 @@ import {
 } from "@/lib/db";
 import type { PaymentMethod, PaymentType } from "@/types";
 
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAuth();
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { id } = await context.params;
+  const cols = await getCollections();
+  const payment = await cols.payments.findOne({ id });
+  if (!payment) {
+    return NextResponse.json({ error: "Payment not found." }, { status: 404 });
+  }
+
+  const booking = await cols.bookings.findOne({ id: payment.bookingId });
+  return NextResponse.json({
+    payment: stripMongoId(payment),
+    booking: booking ? stripMongoId(booking) : null,
+  });
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -45,43 +68,32 @@ export async function PATCH(
       );
     }
 
-    const updates: Record<string, unknown> = {
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (body.paymentAmount !== undefined) {
-      const nextAmount = Number(body.paymentAmount);
-      if (Number.isNaN(nextAmount) || nextAmount <= 0) {
-        return NextResponse.json(
-          { error: "Payment amount must be greater than 0." },
-          { status: 400 }
-        );
-      }
-
-      const otherPayments = await cols.payments
-        .find({ bookingId: booking.id, id: { $ne: payment.id } })
-        .toArray();
-      const otherPaid = otherPayments.reduce(
-        (sum, p) => sum + p.paymentAmount,
-        0
+    const additionalAmount =
+      body.paymentAmount !== undefined ? Number(body.paymentAmount) : 0;
+    if (Number.isNaN(additionalAmount) || additionalAmount < 0) {
+      return NextResponse.json(
+        { error: "Additional payment amount cannot be negative." },
+        { status: 400 }
       );
-      const maxAllowed = Math.max(0, booking.totalAmount - otherPaid);
-      const canAdjust =
-        body.authorizedAdjustment && auth.user.role === "super_admin";
-
-      if (nextAmount > maxAllowed && !canAdjust) {
-        return NextResponse.json(
-          {
-            error: `Updated amount exceeds remaining balance (LKR ${maxAllowed.toLocaleString()}).`,
-          },
-          { status: 400 }
-        );
-      }
-
-      updates.paymentAmount = nextAmount;
-      updates.authorizedAdjustment = Boolean(canAdjust);
     }
 
+    const canAdjust =
+      body.authorizedAdjustment && auth.user.role === "super_admin";
+
+    if (additionalAmount > booking.remainingBalance && !canAdjust) {
+      return NextResponse.json(
+        {
+          error: `Additional payment (LKR ${additionalAmount.toLocaleString()}) exceeds remaining balance (LKR ${booking.remainingBalance.toLocaleString()}). Only a Super Admin can authorize an over-balance adjustment.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const updates: Record<string, unknown> = {
+      paymentAmount: payment.paymentAmount + additionalAmount,
+      authorizedAdjustment: Boolean(canAdjust),
+      updatedAt: new Date().toISOString(),
+    };
     if (body.paymentType) updates.paymentType = body.paymentType;
     if (body.paymentMethod) updates.paymentMethod = body.paymentMethod;
     if (body.paymentDate) updates.paymentDate = body.paymentDate;
@@ -95,7 +107,9 @@ export async function PATCH(
       auth.user,
       "Payments",
       "PAYMENT_UPDATED",
-      `Updated payment ${id} to LKR ${(updatedPayment?.paymentAmount ?? 0).toLocaleString()} for ${booking.id}`,
+      additionalAmount > 0
+        ? `Added LKR ${additionalAmount.toLocaleString()} to payment ${id} (total LKR ${(updatedPayment?.paymentAmount ?? 0).toLocaleString()}) for ${booking.id}`
+        : `Updated payment ${id} details for ${booking.id}`,
       id
     );
 

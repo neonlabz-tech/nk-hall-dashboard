@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDefaultPagesForRole } from "@/config/navigation";
-import { hashPassword, requireAuth } from "@/lib/auth";
+import { hashPassword, requirePageAccess } from "@/lib/auth";
 import {
   appendActivityLog,
   getCollections,
@@ -25,11 +25,15 @@ function sanitizePages(pages: unknown, role: UserRole): PagePermissionKey[] {
     (p): p is PagePermissionKey =>
       typeof p === "string" && VALID_PAGES.includes(p as PagePermissionKey)
   );
-  return filtered.length > 0 ? filtered : getDefaultPagesForRole(role);
+  const roleScoped =
+    role === "super_admin"
+      ? Array.from(new Set<PagePermissionKey>([...filtered, "settings"]))
+      : filtered.filter((p) => p !== "settings");
+  return roleScoped.length > 0 ? roleScoped : getDefaultPagesForRole(role);
 }
 
 export async function GET() {
-  const auth = await requireAuth(["super_admin"]);
+  const auth = await requirePageAccess("settings");
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -50,7 +54,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAuth(["super_admin"]);
+  const auth = await requirePageAccess("settings");
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -143,7 +147,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAuth(["super_admin"]);
+  const auth = await requirePageAccess("settings");
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -171,6 +175,12 @@ export async function PATCH(request: Request) {
     if (target.id === auth.user.id && body.active === false) {
       return NextResponse.json(
         { error: "You cannot deactivate your own Super Admin account." },
+        { status: 400 }
+      );
+    }
+    if (target.username === "owner" && body.active === false) {
+      return NextResponse.json(
+        { error: "The primary Owner account cannot be deactivated." },
         { status: 400 }
       );
     }

@@ -27,6 +27,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
+import {
+  DEFAULT_PAGE_SIZE,
+  PaginationBar,
+  paginateItems,
+} from "@/components/ui/pagination";
 import { useToast } from "@/components/ui/toast";
 
 interface CustomerRow extends Customer {
@@ -39,6 +44,27 @@ export function CustomersView() {
   const [customers, setCustomers] = React.useState<CustomerRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const updatePageSize = () => {
+      setPageSize(mq.matches ? 7 : DEFAULT_PAGE_SIZE);
+    };
+    updatePageSize();
+    mq.addEventListener("change", updatePageSize);
+    return () => mq.removeEventListener("change", updatePageSize);
+  }, []);
+
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  const { paginatedItems: paginatedCustomers, safePage } = React.useMemo(
+    () => paginateItems(customers, currentPage, pageSize),
+    [customers, currentPage, pageSize]
+  );
 
   // Add / Edit modal
   const [formOpen, setFormOpen] = React.useState(false);
@@ -267,7 +293,7 @@ export function CustomersView() {
                     </td>
                   </tr>
                 ) : (
-                  customers.map((c) => (
+                  paginatedCustomers.map((c) => (
                     <tr
                       key={c.id}
                       className="transition-colors hover:bg-slate-50/70"
@@ -333,6 +359,15 @@ export function CustomersView() {
               </tbody>
             </table>
           </div>
+          {!loading && (
+            <PaginationBar
+              currentPage={safePage}
+              totalItems={customers.length}
+              pageSize={pageSize}
+              itemLabel="customers"
+              onPageChange={setCurrentPage}
+            />
+          )}
         </CardContent>
       </Card>
 

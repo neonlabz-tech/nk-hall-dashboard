@@ -102,7 +102,9 @@ export function DashboardShell({
   );
   const adminNav = SIDEBAR_NAV_ITEMS.filter(
     (item) =>
-      item.section === "admin" && user.allowedPages.includes(item.key)
+      item.section === "admin" &&
+      item.roles.includes(user.role) &&
+      user.allowedPages.includes(item.key)
   );
 
   const currentPage = PAGE_TITLES[pathname] ?? {
@@ -297,7 +299,7 @@ export function DashboardShell({
       {/* Main Content Area */}
       <div
         className={cn(
-          "flex min-h-screen flex-1 flex-col transition-all duration-200",
+          "flex min-h-screen min-w-0 flex-1 flex-col transition-all duration-200",
           collapsed ? "lg:pl-[74px]" : "lg:pl-64"
         )}
       >
