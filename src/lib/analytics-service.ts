@@ -64,16 +64,33 @@ export async function buildAnalyticsData(
     bounds.from && bounds.to
       ? { paymentDate: { $gte: bounds.from, $lte: bounds.to } }
       : {};
+  const expenseFilter =
+    bounds.from && bounds.to
+      ? { expenseDate: { $gte: bounds.from, $lte: bounds.to } }
+      : {};
 
-  const [rawBookings, rawPayments, allBookingHalls] = await Promise.all([
-    cols.bookings.find(bookingFilter).toArray(),
-    cols.payments.find(paymentFilter).toArray(),
+  const [
+    rawBookings,
+    rawPayments,
+    rawExpenses,
+    allBookingHalls,
+    rawStaffs,
+    rawCustomers,
+  ] = await Promise.all([
+    cols.bookings.find(bookingFilter).sort({ eventDate: -1 }).toArray(),
+    cols.payments.find(paymentFilter).sort({ paymentDate: -1 }).toArray(),
+    cols.expenses.find(expenseFilter).sort({ expenseDate: -1, createdAt: -1 }).toArray(),
     cols.bookings.find({}, { projection: { id: 1, hall: 1 } }).toArray(),
+    cols.staffs.find({}).sort({ fullName: 1 }).toArray(),
+    cols.customers.find({}).toArray(),
   ]);
 
   const filteredBookings = rawBookings.map(stripMongoId);
-  // Financial analytics strictly use actual recorded payments
+  // Financial analytics strictly use actual recorded payments & expenses
   const filteredPayments = rawPayments.map(stripMongoId);
+  const filteredExpenses = rawExpenses.map(stripMongoId);
+  const allStaffs = rawStaffs.map(stripMongoId);
+  const allCustomers = rawCustomers.map(stripMongoId);
 
   const activeBookings = filteredBookings.filter(
     (b) => b.bookingStatus !== "Cancelled"
@@ -83,6 +100,11 @@ export async function buildAnalyticsData(
     (sum, p) => sum + p.paymentAmount,
     0
   );
+  const totalExpenses = filteredExpenses.reduce(
+    (sum, e) => sum + e.amount,
+    0
+  );
+  const netProfit = totalCollected - totalExpenses;
   const outstandingBalance = activeBookings.reduce(
     (sum, b) => sum + b.remainingBalance,
     0
@@ -108,6 +130,8 @@ export async function buildAnalyticsData(
     unpaidBookings: activeBookings.filter((b) => b.paymentStatus === "Unpaid")
       .length,
     totalCollected,
+    totalExpenses,
+    netProfit,
     outstandingBalance,
   };
 
@@ -154,13 +178,19 @@ export async function buildAnalyticsData(
     const monthPayments = filteredPayments.filter(
       (p) => p.paymentDate.slice(5, 7) === mm
     );
+    const monthExpenses = filteredExpenses.filter(
+      (e) => e.expenseDate.slice(5, 7) === mm
+    );
     const collected = monthPayments.reduce(
       (sum, p) => sum + p.paymentAmount,
       0
     );
+    const expenses = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
     return {
       month,
       collected,
+      expenses,
+      profit: collected - expenses,
       transactions: monthPayments.length,
     };
   });
@@ -212,6 +242,110 @@ export async function buildAnalyticsData(
     },
   ];
 
+  const expenseCategoryTotals = new Map<string, number>();
+  for (const e of filteredExpenses) {
+    expenseCategoryTotals.set(
+      e.category,
+      (expenseCategoryTotals.get(e.category) || 0) + e.amount
+    );
+  }
+  const expenseCategoryBreakdown = Array.from(
+    expenseCategoryTotals.entries()
+  ).map(([category, amount]) => ({ category, amount }));
+
+  const staffById = new Map(allStaffs.map((s) => [s.id, s]));
+  const staffExpensesInPeriod = filteredExpenses.filter((e) => Boolean(e.staffId));
+
+  const staffSummaryRows = allStaffs.map((s) => {
+    const payments = staffExpensesInPeriod.filter((e) => e.staffId === s.id);
+    const paidInPeriod = payments.reduce((sum, e) => sum + e.amount, 0);
+    const eventsWorked = new Set(
+      payments.map((e) => e.bookingId).filter(Boolean)
+    ).size;
+    return {
+      staffId: s.id,
+      fullName: s.fullName,
+      role: s.role,
+      phone1: s.phone1,
+      salaryType: s.salaryType,
+      defaultSalary: s.defaultSalary,
+      status: s.status,
+      paymentCount: payments.length,
+      eventsWorked,
+      paidInPeriod,
+    };
+  });
+
+  const staffPaymentsRows = staffExpensesInPeriod.map((e) => {
+    const st = e.staffId ? staffById.get(e.staffId) : undefined;
+    return {
+      expenseId: e.id,
+      expenseDate: e.expenseDate,
+      staffId: e.staffId || "-",
+      staffName: e.staffName || st?.fullName || e.paidTo || "-",
+      staffRole: st?.role || "-",
+      title: e.title,
+      bookingLabel: e.bookingLabel || "-",
+      paymentMethod: e.paymentMethod,
+      amount: e.amount,
+      notes: e.notes || "-",
+    };
+  });
+
+  const expensesRows = filteredExpenses.map((e) => ({
+    expenseId: e.id,
+    expenseDate: e.expenseDate,
+    category: e.category,
+    title: e.title,
+    paidTo: e.staffName || e.paidTo || "-",
+    bookingLabel: e.bookingLabel || "-",
+    paymentMethod: e.paymentMethod,
+    referenceNo: e.referenceNo || "-",
+    amount: e.amount,
+    notes: e.notes || "-",
+  }));
+
+  const customerById = new Map(allCustomers.map((c) => [c.id, c]));
+  const periodCustomerIds = new Set<string>();
+  for (const b of filteredBookings) periodCustomerIds.add(b.customerId);
+  for (const p of filteredPayments) periodCustomerIds.add(p.customerId);
+
+  const customerSummaryRows = Array.from(periodCustomerIds)
+    .map((cid) => {
+      const c = customerById.get(cid);
+      const custBookings = filteredBookings.filter((b) => b.customerId === cid);
+      const custPayments = filteredPayments.filter((p) => p.customerId === cid);
+      const activeCustBookings = custBookings.filter(
+        (b) => b.bookingStatus !== "Cancelled"
+      );
+      const totalBilled = activeCustBookings.reduce(
+        (sum, b) => sum + b.totalAmount,
+        0
+      );
+      const totalPaid = custPayments.reduce(
+        (sum, p) => sum + p.paymentAmount,
+        0
+      );
+      const remainingBalance = activeCustBookings.reduce(
+        (sum, b) => sum + b.remainingBalance,
+        0
+      );
+      return {
+        customerId: cid,
+        fullName:
+          c?.fullName ||
+          custBookings[0]?.customerName ||
+          custPayments[0]?.customerName ||
+          cid,
+        phone1: c?.phone1 || custBookings[0]?.contactInfo || "-",
+        bookingsCount: custBookings.length,
+        totalBilled,
+        totalPaid,
+        remainingBalance,
+      };
+    })
+    .sort((a, b) => b.totalPaid - a.totalPaid);
+
   return {
     role,
     dateRange: bounds,
@@ -219,6 +353,7 @@ export async function buildAnalyticsData(
     monthlyBookings,
     monthlyRevenue,
     paymentMethodBreakdown,
+    expenseCategoryBreakdown,
     eventTypeDistribution,
     hallComparison,
     bookingsRows: filteredBookings.map((b) => ({
@@ -242,5 +377,9 @@ export async function buildAnalyticsData(
       paymentMethod: p.paymentMethod,
       paymentDate: p.paymentDate,
     })),
+    expensesRows,
+    staffSummaryRows,
+    staffPaymentsRows,
+    customerSummaryRows,
   };
 }

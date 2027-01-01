@@ -52,7 +52,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               toast.type === "error" &&
                 "border-rose-200 bg-rose-50 text-rose-900",
               toast.type === "info" &&
-                "border-slate-200 bg-white text-slate-800"
+                "border-slate-300 bg-white text-slate-800"
             )}
           >
             {toast.type === "success" && (

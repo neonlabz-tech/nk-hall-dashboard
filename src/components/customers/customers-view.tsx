@@ -240,14 +240,14 @@ export function CustomersView() {
     <div className="space-y-5">
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-0 w-full sm:min-w-[240px]">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search customers by name, ID, address, or phone number..."
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-xl border border-slate-300 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
             />
           </div>
           <Button variant="primary" onClick={openAddModal}>
@@ -260,9 +260,9 @@ export function CustomersView() {
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                <tr className="border-b border-slate-300/80 bg-slate-50/80 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                   <th className="px-5 py-3">Customer ID</th>
                   <th className="px-4 py-3">Full Name</th>
                   <th className="px-4 py-3">Address</th>
@@ -273,7 +273,7 @@ export function CustomersView() {
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {loading ? (
                   <tr>
                     <td
@@ -385,7 +385,7 @@ export function CustomersView() {
       >
         <form onSubmit={handleSaveCustomer} className="space-y-4">
           {!editing && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div className="rounded-xl border border-slate-300 bg-slate-50 p-3.5">
               <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#0F2942]">
                 <Phone className="h-3.5 w-3.5 text-[#C8A24E]" />
                 Duplicate Check by Phone Number
@@ -400,7 +400,7 @@ export function CustomersView() {
                   setFormState((prev) => ({ ...prev, phone1: val }));
                 }}
                 placeholder="Type Sri Lankan phone number to check existing records (e.g. 077 451 2290)..."
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs tabular-nums focus:border-[#0F2942] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs tabular-nums focus:border-[#0F2942] focus:outline-none"
               />
               {phoneMatches.length > 0 && (
                 <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
@@ -438,7 +438,7 @@ export function CustomersView() {
                   setFormState((p) => ({ ...p, fullName: e.target.value }))
                 }
                 placeholder="e.g. Subramaniam Rajendran"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
               />
             </div>
 
@@ -458,7 +458,7 @@ export function CustomersView() {
                   }))
                 }
                 placeholder="077 451 2290"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
               />
             </div>
 
@@ -477,7 +477,7 @@ export function CustomersView() {
                   }))
                 }
                 placeholder="021 222 4410"
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
               />
             </div>
 
@@ -493,12 +493,12 @@ export function CustomersView() {
                   setFormState((p) => ({ ...p, address: e.target.value }))
                 }
                 placeholder="Full residential or business address"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2 border-t border-slate-300/80 pt-4">
             <Button
               type="button"
               variant="outline"
@@ -535,7 +535,7 @@ export function CustomersView() {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-3">
+            <div className="grid gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 text-xs sm:grid-cols-3">
               <div>
                 <p className="text-slate-500">Primary Phone</p>
                 <p className="font-semibold text-[#0F2942]">
@@ -563,8 +563,8 @@ export function CustomersView() {
             </div>
 
             {/* Booking History */}
-            <div className="rounded-xl border border-slate-200">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
+            <div className="rounded-xl border border-slate-300">
+              <div className="flex items-center gap-2 border-b border-slate-300/80 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
                 <CalendarCheck className="h-4 w-4 text-[#C8A24E]" />
                 Booking History ({detailsData.bookings.length})
               </div>
@@ -573,7 +573,7 @@ export function CustomersView() {
                   No bookings linked to this customer yet.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-200">
                   {detailsData.bookings.map((b) => (
                     <div
                       key={b.id}
@@ -609,8 +609,8 @@ export function CustomersView() {
             </div>
 
             {/* Payment History */}
-            <div className="rounded-xl border border-slate-200">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
+            <div className="rounded-xl border border-slate-300">
+              <div className="flex items-center gap-2 border-b border-slate-300/80 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
                 <CreditCard className="h-4 w-4 text-[#C8A24E]" />
                 Payment History ({detailsData.payments.length})
               </div>
@@ -619,7 +619,7 @@ export function CustomersView() {
                   No payments recorded yet.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-200">
                   {detailsData.payments.map((p) => (
                     <div
                       key={p.id}

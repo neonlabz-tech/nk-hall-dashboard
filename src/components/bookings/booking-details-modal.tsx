@@ -150,7 +150,7 @@ export function BookingDetailsModal({
       ) : (
         <div className="space-y-5">
           {/* Status & Print Actions Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4">
             <div>
               <p className="font-tamil text-base font-semibold text-[#0F2942]">
                 {booking.eventName}
@@ -203,7 +203,7 @@ export function BookingDetailsModal({
 
           {/* Core Details Grid */}
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2 rounded-xl border border-slate-200 p-4 text-xs">
+            <div className="space-y-2 rounded-xl border border-slate-300 p-4 text-xs">
               <p className="font-semibold text-[#0F2942]">Event Information</p>
               <div className="flex items-center gap-2 text-slate-600">
                 <Calendar className="h-3.5 w-3.5 text-[#C8A24E]" />
@@ -223,7 +223,7 @@ export function BookingDetailsModal({
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 p-4 text-xs">
+            <div className="space-y-2 rounded-xl border border-slate-300 p-4 text-xs">
               <p className="font-semibold text-[#0F2942]">Customer Information</p>
               <p className="text-sm font-medium text-slate-900">
                 {customer?.fullName ?? booking.customerName}
@@ -281,7 +281,7 @@ export function BookingDetailsModal({
                           }))
                         }
                         placeholder="குருக்களின் பெயர்"
-                        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                        className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                       />
                     </div>
                     <div>
@@ -299,7 +299,7 @@ export function BookingDetailsModal({
                           }))
                         }
                         placeholder="077 ..."
-                        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                        className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                       />
                     </div>
                     <div>
@@ -316,7 +316,7 @@ export function BookingDetailsModal({
                           }))
                         }
                         placeholder="உதவியாளர் பெயர்"
-                        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                        className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                       />
                     </div>
                     <div>
@@ -334,7 +334,7 @@ export function BookingDetailsModal({
                           }))
                         }
                         placeholder="077 ..."
-                        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                        className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                       />
                     </div>
                   </div>
@@ -397,7 +397,7 @@ export function BookingDetailsModal({
           {/* Payment Summary & History */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
                 <p className="text-[11px] text-slate-500">Total Amount</p>
                 <p className="mt-0.5 text-sm font-bold text-[#0F2942] tabular-nums">
                   {formatCurrency(booking.totalAmount)}
@@ -417,8 +417,8 @@ export function BookingDetailsModal({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
+            <div className="rounded-xl border border-slate-300">
+              <div className="flex items-center gap-2 border-b border-slate-300/80 px-4 py-2.5 text-xs font-semibold text-[#0F2942]">
                 <CreditCard className="h-3.5 w-3.5 text-[#C8A24E]" />
                 Payment History ({payments.length})
               </div>
@@ -427,7 +427,7 @@ export function BookingDetailsModal({
                   No payments recorded yet for this booking.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-200">
                   {payments.map((p) => (
                     <div
                       key={p.id}

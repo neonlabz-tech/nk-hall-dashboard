@@ -54,11 +54,11 @@ export function Modal({
     >
       <div
         className={cn(
-          "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl",
+          "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-400/70 bg-white shadow-2xl",
           sizeClasses[size]
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-[#0F2942] px-6 py-4 text-white">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-300 bg-[#0F2942] px-6 py-4 text-white">
           <div className={cn(tamilHeader && "font-tamil")}>
             <h2 className="text-base font-semibold tracking-tight">{title}</h2>
             {description && (

@@ -4,9 +4,14 @@ export type PagePermissionKey =
   | "overview"
   | "bookings"
   | "customers"
+  | "staffs"
   | "payments"
   | "analytics"
   | "settings";
+
+export type StaffSalaryType = "Monthly" | "Per Event" | "Daily";
+
+export type StaffStatus = "Active" | "Inactive";
 
 export type HallCode = "NK1" | "NK2";
 
@@ -57,6 +62,23 @@ export interface Customer {
   createdAt: string;
 }
 
+export interface Staff {
+  id: string;
+  fullName: string;
+  role: string;
+  phone1: string;
+  phone2?: string;
+  nic?: string;
+  address?: string;
+  salaryType: StaffSalaryType;
+  defaultSalary: number;
+  status: StaffStatus;
+  joinedDate: string; // YYYY-MM-DD
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Booking {
   id: string;
   customerId: string;
@@ -98,6 +120,25 @@ export interface PaymentRecord {
   updatedAt: string;
 }
 
+export interface ExpenseRecord {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  expenseDate: string; // YYYY-MM-DD
+  paidTo?: string;
+  staffId?: string;
+  staffName?: string;
+  bookingId?: string;
+  bookingLabel?: string;
+  referenceNo?: string;
+  notes?: string;
+  recordedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface EventFormFieldConfig {
   key: string;
   tamilLabel: string;
@@ -125,7 +166,14 @@ export interface ActivityLog {
   actorName: string;
   actorRole: UserRole;
   action: string;
-  module: "Auth" | "Bookings" | "Customers" | "Payments" | "Settings";
+  module:
+    | "Auth"
+    | "Bookings"
+    | "Customers"
+    | "Staffs"
+    | "Payments"
+    | "Finance"
+    | "Settings";
   targetId?: string;
   details: string;
   timestamp: string;
@@ -134,8 +182,10 @@ export interface ActivityLog {
 export interface DatabaseSchema {
   users: UserAccount[];
   customers: Customer[];
+  staffs?: Staff[];
   bookings: Booking[];
   payments: PaymentRecord[];
+  expenses: ExpenseRecord[];
   eventConfigs: EventCategoryConfig[];
   activityLogs: ActivityLog[];
 }

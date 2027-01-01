@@ -39,6 +39,7 @@ function buildNKApplicationDocumentHtml(
   const isPuberty = booking.eventType === "Puberty Function";
   const isBirthday = booking.eventType === "Birthday Party";
   const isSpecial = booking.eventType === "Special events";
+  const isSinglePageEvent = !isWedding && !isPuberty;
   const showGurukkal = params.includeGurukkalPage ?? isHindu;
 
   const firstPayment = payments[0];
@@ -58,13 +59,21 @@ function buildNKApplicationDocumentHtml(
               ? "சிறப்பு நிகழ்வு"
               : "பிற நிகழ்வு";
 
+  const logoSrc =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/images/nk-logo.png`
+      : "/images/nk-logo.png";
+
   const buildPageHeaderHtml = (showAppNo = false) => `
       <div class="header-box">
         <div class="header-top">
-          <div>
-            <div class="since">Since 1999</div>
-            <div class="brand-main">NK FUNCTION HALL</div>
-            <div class="tagline">Your Life Begins Here</div>
+          <div class="header-brand">
+            <img src="${logoSrc}" alt="NK Function Hall" class="header-logo" />
+            <div>
+              <div class="since">Since 1999</div>
+              <div class="brand-main">NK FUNCTION HALL</div>
+              <div class="tagline">Your Life Begins Here</div>
+            </div>
           </div>
           <div class="contact-right">
             <div>Office - 021 224 2422 | Viber only - 0750375754</div>
@@ -174,8 +183,8 @@ function buildNKApplicationDocumentHtml(
       background: ${forCanvasCapture ? "#ffffff" : "#eef1f5"};
       color: #111827;
       font-family: 'Noto Sans Tamil', 'Latha', sans-serif;
-      font-size: 11px;
-      line-height: 1.42;
+      font-size: 12px;
+      line-height: 1.44;
     }
     .toolbar {
       max-width: 794px;
@@ -237,51 +246,88 @@ function buildNKApplicationDocumentHtml(
     .page-break { page-break-before: always; }
     .header-box {
       border: 1.5px solid #0F2942;
-      padding: 7px 12px;
-      margin-bottom: 7px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
     }
     .header-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 14px;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
       gap: 12px;
     }
+    .header-brand > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+    .header-logo {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
     .brand-main {
-      font-size: 18px;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 20px;
       font-weight: 700;
-      color: #0F2942;
-      letter-spacing: 0.4px;
+      color: #6B0A14;
+      letter-spacing: 0.8px;
+      line-height: 1.15;
     }
     .brand-ta {
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 700;
       color: #0F2942;
     }
-    .since { font-size: 9.5px; color: #64748b; }
-    .tagline { font-size: 10.5px; color: #8d6b20; font-style: italic; }
+    .since {
+      font-size: 10px;
+      font-weight: 600;
+      color: #64748b;
+      line-height: 1.2;
+      letter-spacing: 0.4px;
+    }
+    .tagline {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 11px;
+      color: #8d6b20;
+      font-style: italic;
+      line-height: 1.2;
+    }
     .app-no-inline {
-      display: inline-block;
-      margin-top: 3px;
+      display: inline-flex;
+      align-items: center;
+      margin-top: 4px;
       border: 1px solid #0F2942;
-      padding: 1px 7px;
+      padding: 3px 10px;
       font-weight: 700;
-      font-size: 10.5px;
+      font-size: 11px;
+      line-height: 1.25;
       color: #0F2942;
       white-space: nowrap;
     }
     .contact-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
       text-align: right;
-      font-size: 9.5px;
+      font-size: 10.2px;
       color: #334155;
       line-height: 1.4;
+      gap: 1px;
     }
     .intro-rule {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      padding: 6px 9px;
-      font-size: 10px;
-      margin-bottom: 7px;
-      line-height: 1.4;
+      padding: 6px 10px;
+      font-size: 10.8px;
+      margin-bottom: 8px;
+      line-height: 1.42;
     }
     .field-table {
       width: 100%;
@@ -290,35 +336,40 @@ function buildNKApplicationDocumentHtml(
       margin-bottom: 7px;
     }
     .field-table td {
-      padding: 3.5px 5px;
-      vertical-align: bottom;
-      font-size: 10.8px;
+      padding: 4px 5px;
+      vertical-align: middle;
+      font-size: 11.8px;
       word-break: break-word;
     }
     .field-table td.label {
       font-weight: 600;
       width: 26%;
       color: #0F2942;
-      line-height: 1.3;
+      line-height: 1.35;
     }
     .field-table td.val {
       border-bottom: 1px dotted #64748b;
       width: 24%;
     }
     .hall-box {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       border: 1.5px solid #0F2942;
-      padding: 1px 9px;
+      padding: 2px 10px;
+      min-height: 22px;
+      line-height: 1;
       font-weight: 700;
       color: #0F2942;
+      vertical-align: middle;
     }
     .policy-note {
       margin: 6px 0;
-      padding: 5px 9px;
+      padding: 6px 10px;
       background: #fafafa;
       border-left: 3px solid #0F2942;
-      font-size: 10px;
-      line-height: 1.4;
+      font-size: 10.8px;
+      line-height: 1.42;
     }
     .ban-notice {
       margin: 10px 0;
@@ -327,17 +378,17 @@ function buildNKApplicationDocumentHtml(
       background: #fef2f2;
       color: #991b1b;
       font-weight: 600;
-      font-size: 11px;
+      font-size: 11.8px;
     }
     .menu-box {
       border: 1px solid #cbd5e1;
       padding: 8px 10px;
       margin: 8px 0;
-      font-size: 11px;
+      font-size: 11.8px;
     }
     .declaration {
       margin-top: 12px;
-      font-size: 11px;
+      font-size: 11.8px;
       text-align: justify;
     }
     .financial-box {
@@ -351,7 +402,7 @@ function buildNKApplicationDocumentHtml(
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
     }
     .sig-line {
@@ -365,21 +416,21 @@ function buildNKApplicationDocumentHtml(
     }
     .section-title-center {
       text-align: center;
-      font-size: 13px;
+      font-size: 14.5px;
       font-weight: 700;
       text-decoration: underline;
       margin: 6px 0 8px;
       color: #0F2942;
     }
     .sub-heading {
-      font-size: 12.5px;
+      font-size: 13.5px;
       font-weight: 700;
       color: #0F2942;
       margin: 12px 0 6px;
       border-bottom: 1px solid #cbd5e1;
       padding-bottom: 3px;
     }
-    .rule-block { margin-bottom: 10px; font-size: 11px; }
+    .rule-block { margin-bottom: 10px; font-size: 11.8px; }
     .rule-heading { font-weight: 700; margin: 0 0 5px; color: #0F2942; }
     .clean-list { margin: 0 0 6px 6px; padding: 0; }
     .clean-sublist { margin: 2px 0 4px 20px; padding: 0; }
@@ -404,7 +455,63 @@ function buildNKApplicationDocumentHtml(
       color: #0F2942;
       line-height: 1.55;
     }
-    .note-text { margin: 5px 0; font-size: 10.5px; color: #334155; }
+    .note-text { margin: 5px 0; font-size: 11px; color: #334155; }
+    .page-compact {
+      padding: 18px 34px 16px;
+    }
+    .page-compact .header-box {
+      padding: 7px 12px;
+      margin-bottom: 5px;
+    }
+    .page-compact .section-title-center {
+      margin: 3px 0 5px;
+      font-size: 13.5px;
+    }
+    .page-compact .intro-rule {
+      padding: 4px 8px;
+      margin-bottom: 5px;
+      font-size: 10px;
+      line-height: 1.32;
+    }
+    .page-compact .field-table {
+      margin-bottom: 4px;
+    }
+    .page-compact .field-table td {
+      padding: 2.5px 5px;
+      font-size: 11px;
+    }
+    .page-compact .policy-note {
+      margin: 4px 0;
+      padding: 4px 8px;
+      font-size: 9.8px;
+      line-height: 1.32;
+    }
+    .page-compact .menu-box {
+      margin: 5px 0;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      line-height: 1.32;
+    }
+    .page-compact .ban-notice {
+      margin: 5px 0;
+      padding: 5px 8px;
+      font-size: 10.8px;
+    }
+    .page-compact .declaration {
+      margin-top: 6px;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+      line-height: 1.35;
+    }
+    .page-compact .financial-box {
+      margin-top: 6px;
+      padding: 6px 10px;
+    }
+    .page-compact .signature-row {
+      margin-top: 22px;
+      padding-top: 6px;
+      font-size: 11.5px;
+    }
     @media print {
       body { background: #ffffff; padding: 0; }
       .toolbar { display: none !important; }
@@ -430,7 +537,7 @@ function buildNKApplicationDocumentHtml(
   </div>
 
   <!-- PAGE 1 -->
-  <div class="page">
+  <div class="page${isSinglePageEvent ? " page-compact" : ""}">
     <div class="watermark">NK HALL</div>
     <div class="page-content">
     ${buildPageHeaderHtml(true)}
@@ -760,6 +867,10 @@ function buildNKApplicationDocumentHtml(
     </div>
     `
     }
+    ${
+      isSinglePageEvent
+        ? ""
+        : `
     </div>
   </div>
 
@@ -768,6 +879,8 @@ function buildNKApplicationDocumentHtml(
     <div class="watermark">NK HALL</div>
     <div class="page-content">
     ${buildPageHeaderHtml(false)}
+    `
+    }
     <table class="field-table">
       ${
         isWedding || isPuberty

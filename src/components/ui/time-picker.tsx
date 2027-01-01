@@ -83,7 +83,7 @@ export function TimePicker({ value, onChange, ariaLabel }: TimePickerProps) {
 
   return (
     <div
-      className="flex h-9 w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+      className="flex h-9 w-full items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs"
       aria-label={ariaLabel}
     >
       <select
@@ -198,13 +198,15 @@ export function TimeRangePicker({
   }
 
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+    <div className="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-[1fr_auto_1fr]">
       <TimePicker
         value={startVal}
         onChange={handleStartChange}
         ariaLabel="Start time"
       />
-      <span className="text-[11px] font-semibold text-slate-400">to</span>
+      <span className="text-center text-[11px] font-semibold text-slate-400">
+        to
+      </span>
       <TimePicker
         value={endVal}
         onChange={handleEndChange}

@@ -28,7 +28,7 @@ import { PaginationBar, paginateItems } from "@/components/ui/pagination";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
-interface EnrichedPayment extends PaymentRecord {
+export interface EnrichedPayment extends PaymentRecord {
   bookingDate: string;
   eventDate: string;
   paymentStatus: PaymentStatus;
@@ -40,10 +40,12 @@ export function PaymentsView({
   userRole,
   initialPayments = [],
   initialBookings = [],
+  onPaymentsChanged,
 }: {
   userRole: UserRole;
   initialPayments?: EnrichedPayment[];
   initialBookings?: Booking[];
+  onPaymentsChanged?: () => void;
 }) {
   const { showToast } = useToast();
   const [payments, setPayments] = React.useState<EnrichedPayment[]>(initialPayments);
@@ -250,6 +252,7 @@ export function PaymentsView({
       );
       setModalOpen(false);
       loadPayments();
+      onPaymentsChanged?.();
     } finally {
       setSaving(false);
     }
@@ -273,6 +276,7 @@ export function PaymentsView({
       );
       setDeleteTarget(null);
       loadPayments();
+      onPaymentsChanged?.();
     } finally {
       setDeleting(false);
     }
@@ -292,7 +296,7 @@ export function PaymentsView({
                   value={bookingIdFilter}
                   onChange={(e) => setBookingIdFilter(e.target.value)}
                   placeholder="Filter Booking ID"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -303,11 +307,11 @@ export function PaymentsView({
                   value={customerNameFilter}
                   onChange={(e) => setCustomerNameFilter(e.target.value)}
                   placeholder="Filter Customer Name"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 pr-3 pl-8 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#0F2942] focus-within:bg-white">
+              <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 focus-within:border-[#0F2942] focus-within:bg-white">
                 <span className="shrink-0 text-xs font-medium leading-none text-slate-500">
                   Booking Date:
                 </span>
@@ -323,7 +327,7 @@ export function PaymentsView({
               <Select
                 value={paymentStatusFilter}
                 onChange={(e) => setPaymentStatusFilter(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                className="h-9 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs focus:border-[#0F2942] focus:bg-white focus:outline-none"
               >
                 <option value="">All Payment Statuses</option>
                 <option value="Paid">Paid</option>
@@ -348,9 +352,9 @@ export function PaymentsView({
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[760px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                <tr className="border-b border-slate-300/80 bg-slate-50/80 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                   <th className="px-4 py-3">Payment ID</th>
                   <th className="px-4 py-3">Booking ID</th>
                   <th className="px-4 py-3">Customer Name</th>
@@ -363,7 +367,7 @@ export function PaymentsView({
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {loading ? (
                   <tr>
                     <td
@@ -494,7 +498,7 @@ export function PaymentsView({
               )}
             </label>
             {editing ? (
-              <div className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm leading-snug text-slate-800">
+              <div className="w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-sm leading-snug text-slate-800">
                 {selectedBooking
                   ? `${selectedBooking.id} - ${selectedBooking.customerName} (${selectedBooking.hall} | ${formatDate(selectedBooking.eventDate)})`
                   : selectedBookingId}
@@ -503,7 +507,7 @@ export function PaymentsView({
               <button
                 type="button"
                 onClick={() => setBookingDropdownOpen((prev) => !prev)}
-                className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-900 transition-colors hover:border-slate-300 focus:border-[#0F2942] focus:outline-none cursor-pointer"
+                className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 text-left text-sm text-slate-900 transition-colors hover:border-slate-300 focus:border-[#0F2942] focus:outline-none cursor-pointer"
               >
                 <span className="truncate">
                   {selectedBooking
@@ -515,7 +519,7 @@ export function PaymentsView({
             )}
 
             {bookingDropdownOpen && !editing && (
-              <div className="absolute top-full left-0 z-30 mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+              <div className="absolute top-full left-0 z-30 mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-2 shadow-xl">
                 <div className="relative mb-2">
                   <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <input
@@ -524,7 +528,7 @@ export function PaymentsView({
                     value={bookingSearch}
                     onChange={(e) => setBookingSearch(e.target.value)}
                     placeholder="Search booking ID, customer, hall, date..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:outline-none"
                   />
                 </div>
                 <div className="max-h-52 space-y-1 overflow-y-auto">
@@ -577,7 +581,7 @@ export function PaymentsView({
           </div>
 
           {selectedBooking && (
-            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-3 sm:gap-3">
+            <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs sm:grid-cols-3 sm:gap-3">
               <div>
                 <p className="text-slate-500">Total Booking</p>
                 <p className="font-bold text-[#0F2942]">
@@ -609,7 +613,7 @@ export function PaymentsView({
                 onChange={(e) =>
                   handlePaymentTypeChange(e.target.value as PaymentType)
                 }
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-[#0F2942] focus:outline-none"
               >
                 <option value="Full Payment">Full Payment</option>
                 <option value="Half Payment">
@@ -627,7 +631,7 @@ export function PaymentsView({
                 onChange={(e) =>
                   setPaymentMethod(e.target.value as PaymentMethod)
                 }
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm focus:border-[#0F2942] focus:outline-none"
               >
                 <option value="Cash">Cash</option>
                 <option value="Card">Card</option>
@@ -659,7 +663,7 @@ export function PaymentsView({
                       ? `Remaining: ${selectedBooking.remainingBalance}`
                       : "Enter custom or full amount"
                   }
-                  className="h-10 w-full rounded-xl border border-slate-200 pr-3 pl-12 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-slate-300 pr-3 pl-12 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                 />
               </div>
               <p className="mt-1 text-[11px] text-slate-500">
@@ -678,7 +682,7 @@ export function PaymentsView({
                 required
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
               />
             </div>
           </div>
@@ -692,7 +696,7 @@ export function PaymentsView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Receipt #412, BOC transfer slip verified"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F2942] focus:outline-none"
             />
           </div>
 
@@ -717,7 +721,7 @@ export function PaymentsView({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2 border-t border-slate-300/80 pt-4">
             <Button
               type="button"
               variant="outline"

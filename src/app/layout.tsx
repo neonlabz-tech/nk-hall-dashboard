@@ -17,9 +17,12 @@ const notoSansTamil = Noto_Sans_Tamil({
 });
 
 export const metadata: Metadata = {
-  title: "NK Wedding Hall - Admin Dashboard",
+  title: "NK Function Hall - Admin Dashboard",
   description:
-    "Booking, Customer, Manual Payment, Hall Availability & Business Analytics Management System for NK Wedding Hall (NK1 & NK2).",
+    "Booking, Customer, Staff, Finance, Hall Availability & Business Analytics Management System for NK Function Hall (NK1 & NK2).",
+  icons: {
+    icon: "/images/nk-logo.png",
+  },
 };
 
 export default function RootLayout({
@@ -32,7 +35,7 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${notoSansTamil.variable}`}
     >
-      <body className="min-h-screen bg-[#f6f8fb] text-slate-900">
+      <body className="min-h-screen bg-[#e6edf5] text-slate-900">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

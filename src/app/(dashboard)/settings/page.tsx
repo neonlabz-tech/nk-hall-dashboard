@@ -9,5 +9,5 @@ export default async function SettingsPage() {
   if (!hasPageAccess(user, "settings")) {
     redirect(getFirstAllowedHref(user.allowedPages));
   }
-  return <SettingsView />;
+  return <SettingsView currentUserId={user.id} />;
 }
