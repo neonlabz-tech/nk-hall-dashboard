@@ -11,7 +11,6 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 const notoSansTamil = Noto_Sans_Tamil({
   subsets: ["tamil"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-noto-tamil",
   display: "swap",
 });
