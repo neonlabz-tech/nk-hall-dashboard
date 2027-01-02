@@ -194,6 +194,42 @@ export function TamilBookingFormModal({
     e.preventDefault();
     setValidationError("");
 
+    if (!editingBooking && customerMode === "existing" && !selectedCustomerId) {
+      setValidationError("தயவுசெய்து வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்.");
+      return;
+    }
+
+    if (!editingBooking && customerMode === "new") {
+      if (!newCustomer.fullName.trim()) {
+        setValidationError("தயவுசெய்து விண்ணப்பதாரியின் பெயரை உள்ளிடவும்.");
+        return;
+      }
+      if (!newCustomer.phone1.trim()) {
+        setValidationError("தயவுசெய்து தொலைபேசி இல (1) உள்ளிடவும்.");
+        return;
+      }
+      if (!isValidPhone(newCustomer.phone1)) {
+        setValidationError(
+          "சரியான முதன்மை தொலைபேசி எண்ணை (இலங்கை எண்) உள்ளிடவும்."
+        );
+        return;
+      }
+      if (newCustomer.phone2.trim() && !isValidPhone(newCustomer.phone2)) {
+        setValidationError("மாற்று தொலைபேசி எண் தவறானது.");
+        return;
+      }
+      if (!newCustomer.address.trim()) {
+        setValidationError("தயவுசெய்து முகவரியை உள்ளிடவும்.");
+        return;
+      }
+      if (!isValidAddress(newCustomer.address)) {
+        setValidationError(
+          "தயவுசெய்து முழுமையான வீட்டு முகவரியை (குறைந்தது 5 எழுத்துக்கள்) உள்ளிடவும்."
+        );
+        return;
+      }
+    }
+
     if (!eventDate) {
       setValidationError("தயவுசெய்து நிகழ்வு திகதியைத் தேர்ந்தெடுக்கவும்.");
       return;
@@ -206,7 +242,12 @@ export function TamilBookingFormModal({
       return;
     }
 
-    if (contactInfo.trim() && !isValidPhone(contactInfo)) {
+    if (!contactInfo.trim()) {
+      setValidationError("தயவுசெய்து முதன்மை தொடர்பு எண்ணை உள்ளிடவும்.");
+      return;
+    }
+
+    if (!isValidPhone(contactInfo)) {
       setValidationError(
         "தயவுசெய்து சரியான இலங்கை தொலைபேசி எண்ணை (உதாரணம்: 077 451 2290 அல்லது +94 77 451 2290) உள்ளிடவும்."
       );
@@ -214,27 +255,18 @@ export function TamilBookingFormModal({
     }
 
     const numericGuests = guestCount.trim() ? Number(guestCount) : 0;
-    const numericAmount = totalAmount.trim() ? Number(totalAmount) : 0;
-    const numericAdvance = advanceAmount.trim() ? Number(advanceAmount) : 0;
-
-    if (!editingBooking && customerMode === "new") {
-      if (newCustomer.phone1.trim() && !isValidPhone(newCustomer.phone1)) {
-        setValidationError(
-          "சரியான முதன்மை தொலைபேசி எண்ணை (இலங்கை எண்) உள்ளிடவும்."
-        );
-        return;
-      }
-      if (newCustomer.phone2.trim() && !isValidPhone(newCustomer.phone2)) {
-        setValidationError("மாற்று தொலைபேசி எண் தவறானது.");
-        return;
-      }
-      if (newCustomer.address.trim() && !isValidAddress(newCustomer.address)) {
-        setValidationError(
-          "தயவுசெய்து முழுமையான வீட்டு முகவரியை (குறைந்தது 5 எழுத்துக்கள்) உள்ளிடவும்."
-        );
-        return;
-      }
+    if (!guestCount.trim() || numericGuests <= 0) {
+      setValidationError("தயவுசெய்து விருந்தினர்களின் தொகையை உள்ளிடவும்.");
+      return;
     }
+
+    const numericAmount = totalAmount.trim() ? Number(totalAmount) : 0;
+    if (!totalAmount.trim() || numericAmount <= 0) {
+      setValidationError("தயவுசெய்து மொத்த தொகையை (LKR) உள்ளிடவும்.");
+      return;
+    }
+
+    const numericAdvance = advanceAmount.trim() ? Number(advanceAmount) : 0;
 
     // Validate optional phone fields only when filled
     const optionalPhones: Array<[string, string]> = [
@@ -507,14 +539,14 @@ export function TamilBookingFormModal({
         <div className="grid gap-3.5 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              நிகழ்ச்சியின் தன்மை
+              நிகழ்ச்சியின் தன்மை <span className="text-rose-600">*</span>
             </label>
             <select
               value={eventType}
               onChange={(e) => {
                 setEventType(e.target.value as EventTypeKey);
               }}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               {DEFAULT_EVENT_CONFIGS.map((cfg) => (
                 <option key={cfg.id} value={cfg.eventType}>
@@ -528,12 +560,12 @@ export function TamilBookingFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              மண்டபம் (NK)
+              மண்டபம் (NK) <span className="text-rose-600">*</span>
             </label>
             <select
               value={hall}
               onChange={(e) => setHall(e.target.value as HallCode)}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               <option value="NK1">NK1 மண்டபம்</option>
               <option value="NK2">NK2 மண்டபம்</option>
@@ -542,12 +574,12 @@ export function TamilBookingFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              முன்பதிவு நிலை
+              முன்பதிவு நிலை <span className="text-rose-600">*</span>
             </label>
             <select
               value={bookingStatus}
               onChange={(e) => setBookingStatus(e.target.value as BookingStatus)}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#0F2942] focus:outline-none"
             >
               <option value="Pending">நிலுவையில் உள்ளது (Pending)</option>
               <option value="Confirmed">உறுதிப்படுத்தப்பட்டது (Confirmed)</option>
@@ -561,7 +593,7 @@ export function TamilBookingFormModal({
 
         {/* 2. Customer / Applicant Selection */}
         {!editingBooking && (
-          <div className="rounded-xl border border-slate-200 p-4">
+          <div className="rounded-xl border border-slate-300 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-bold text-[#0F2942]">
                 விண்ணப்பதாரி / வாடிக்கையாளர் விவரம்
@@ -605,7 +637,7 @@ export function TamilBookingFormModal({
                       setPhoneQuery(sanitizePhoneInput(e.target.value))
                     }
                     placeholder="இலங்கை தொலைபேசி எண்ணால் தேடவும் (உதாரணம்: 077 451 2290)..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-9 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div className="max-h-32 space-y-1.5 overflow-y-auto">
@@ -636,7 +668,7 @@ export function TamilBookingFormModal({
                           className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                             selected
                               ? "border-[#0F2942] bg-[#0F2942]/5 text-[#0F2942]"
-                              : "border-slate-200 bg-white hover:bg-slate-50"
+                              : "border-slate-300 bg-white hover:bg-slate-50"
                           }`}
                         >
                           <div>
@@ -658,7 +690,7 @@ export function TamilBookingFormModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    விண்ணப்பதாரியின் பெயர்
+                    விண்ணப்பதாரியின் பெயர் <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
@@ -670,12 +702,12 @@ export function TamilBookingFormModal({
                       setDetail("contactName1", val);
                     }}
                     placeholder="முழுப் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    தொலைபேசி இல (1)
+                    தொலைபேசி இல (1) <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="tel"
@@ -688,7 +720,7 @@ export function TamilBookingFormModal({
                       setDetail("phone1", val);
                     }}
                     placeholder="077 451 2290"
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -705,12 +737,12 @@ export function TamilBookingFormModal({
                       setDetail("phone2", val);
                     }}
                     placeholder="021 222 4410"
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    முகவரி
+                    முகவரி <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
@@ -721,7 +753,7 @@ export function TamilBookingFormModal({
                       setDetail("applicantAddress", val);
                     }}
                     placeholder="முழு முகவரி"
-                    className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#0F2942] focus:outline-none"
                   />
                 </div>
               </div>
@@ -733,7 +765,7 @@ export function TamilBookingFormModal({
         {isWedding ? (
           <div className="space-y-4">
             {/* Additional Contacts (2 & 3) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மேலதிக தொடர்பு எண்கள் (தொலைபேசி 2 &amp; 3)
               </h4>
@@ -750,7 +782,7 @@ export function TamilBookingFormModal({
                       setDetail("phone2", sanitizePhoneInput(e.target.value))
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
                 <div>
@@ -762,7 +794,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.contactName2 ?? ""}
                     onChange={(e) => setDetail("contactName2", e.target.value)}
                     placeholder="தொடர்பு நபர் 2"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -777,7 +809,7 @@ export function TamilBookingFormModal({
                       setDetail("phone3", sanitizePhoneInput(e.target.value))
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
                 <div>
@@ -789,14 +821,14 @@ export function TamilBookingFormModal({
                     value={eventDetails.contactName3 ?? ""}
                     onChange={(e) => setDetail("contactName3", e.target.value)}
                     placeholder="தொடர்பு நபர் 3"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
               </div>
             </div>
 
             {/* Groom & Bride Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மணமகன் &amp; மணமகள் விவரங்கள்
               </h4>
@@ -810,7 +842,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.groomName ?? ""}
                     onChange={(e) => setDetail("groomName", e.target.value)}
                     placeholder="மணமகனின் முழுப் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -832,7 +864,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.groomAddress ?? ""}
                     onChange={(e) => setDetail("groomAddress", e.target.value)}
                     placeholder="மணமகனின் முகவரி"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -844,7 +876,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.brideName ?? ""}
                     onChange={(e) => setDetail("brideName", e.target.value)}
                     placeholder="மணமகளின் முழுப் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -856,28 +888,28 @@ export function TamilBookingFormModal({
                     value={eventDetails.brideAddress ?? ""}
                     onChange={(e) => setDetail("brideAddress", e.target.value)}
                     placeholder="மணமகளின் முகவரி"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
               </div>
             </div>
 
             {/* Schedule, AC & Dining Times */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 திகதி &amp; நேர விவரங்கள்
               </h4>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    நடைபெறும் திகதி
+                    நடைபெறும் திகதி <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="date"
                     min={!editingBooking ? getTodayISO() : undefined}
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -887,7 +919,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventTime}
                     onChange={(e) => setEventTime(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
@@ -928,7 +960,7 @@ export function TamilBookingFormModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    விருந்தினர்களின் தொகை
+                    விருந்தினர்களின் தொகை <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
@@ -938,14 +970,14 @@ export function TamilBookingFormModal({
                       setGuestCount(sanitizeNumericInput(e.target.value))
                     }
                     placeholder="500"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 1: Hall Services (மண்டப வசதிகள்) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மண்டப வசதிகள்
               </h4>
@@ -959,7 +991,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.lampRequired ?? ""}
                     onChange={(e) => setDetail("lampRequired", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -971,7 +1003,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.extraGarland ?? ""}
                     onChange={(e) => setDetail("extraGarland", e.target.value)}
                     placeholder="எண்ணிக்கை / விபரம்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -983,7 +1015,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.flowerShower ?? ""}
                     onChange={(e) => setDetail("flowerShower", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -995,7 +1027,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.thavilOption ?? ""}
                     onChange={(e) => setDetail("thavilOption", e.target.value)}
                     placeholder="வெளி தவில் விபரம்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1007,14 +1039,14 @@ export function TamilBookingFormModal({
                     value={eventDetails.nkThavil ?? ""}
                     onChange={(e) => setDetail("nkThavil", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 2: Manavarai & Decor (மணவறை & அலங்காரம்) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மணவறை &amp; அலங்காரம்
               </h4>
@@ -1028,7 +1060,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("externalManavaraiType", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேவையில்லை</option>
                     <option value="Natural">Natural</option>
@@ -1045,7 +1077,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("manavaraiMakerName", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1063,7 +1095,7 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
                 <div>
@@ -1075,7 +1107,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("nkManavaraiDecorType", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேவையில்லை</option>
                     <option value="Natural">Natural</option>
@@ -1097,14 +1129,14 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 3: Video Details (வீடியோ விவரங்கள்) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 வீடியோ விவரங்கள்
               </h4>
@@ -1118,7 +1150,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.videoName ?? ""}
                     onChange={(e) => setDetail("videoName", e.target.value)}
                     placeholder="வீடியோ ஸ்டுடியோ / பதிவாளர் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1136,14 +1168,14 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 4: Feast Details (விருந்து விவரங்கள்) */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 விருந்து விவரங்கள்
               </h4>
@@ -1155,7 +1187,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventDetails.sambalChoice ?? ""}
                     onChange={(e) => setDetail("sambalChoice", e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும் (விருப்பம்)</option>
                     {SAMBAL_OPTIONS.map((opt) => (
@@ -1174,7 +1206,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.paneer ?? ""}
                     onChange={(e) => setDetail("paneer", e.target.value)}
                     placeholder="ஆம் / அளவு"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -1186,7 +1218,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.extraCurry ?? ""}
                     onChange={(e) => setDetail("extraCurry", e.target.value)}
                     placeholder="மேலதிக கறி விவரங்கள்..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
               </div>
@@ -1215,7 +1247,7 @@ export function TamilBookingFormModal({
                         setDetail("gurukkalName", e.target.value)
                       }
                       placeholder="குருக்களின் பெயர்"
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                     />
                   </div>
                   <div>
@@ -1233,7 +1265,7 @@ export function TamilBookingFormModal({
                         )
                       }
                       placeholder="077 ..."
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                     />
                   </div>
                   <div>
@@ -1247,7 +1279,7 @@ export function TamilBookingFormModal({
                         setDetail("assistantName", e.target.value)
                       }
                       placeholder="உதவியாளர் பெயர்"
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                     />
                   </div>
                   <div>
@@ -1265,7 +1297,7 @@ export function TamilBookingFormModal({
                         )
                       }
                       placeholder="077 ..."
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                     />
                   </div>
                 </div>
@@ -1276,7 +1308,7 @@ export function TamilBookingFormModal({
           /* Puberty Function Form (NK Function Hall - பூப்புனிதநீராட்டு விழா) */
           <div className="space-y-4">
             {/* Box 1: Daughter & Parents Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மகள் &amp; பெற்றோர் விவரங்கள்
               </h4>
@@ -1290,7 +1322,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.fatherName ?? ""}
                     onChange={(e) => setDetail("fatherName", e.target.value)}
                     placeholder="தந்தையின் முழுப் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -1302,7 +1334,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.motherName ?? ""}
                     onChange={(e) => setDetail("motherName", e.target.value)}
                     placeholder="தாயாரின் முழுப் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -1314,7 +1346,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.daughterName ?? ""}
                     onChange={(e) => setDetail("daughterName", e.target.value)}
                     placeholder="விழா நாயகியின் முழுப் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -1328,7 +1360,7 @@ export function TamilBookingFormModal({
                       setDetail("daughterAddress", e.target.value)
                     }
                     placeholder="முழு முகவரி"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -1346,7 +1378,7 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
                   />
                 </div>
                 <div>
@@ -1364,28 +1396,28 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 2: Schedule, AC, Cake & Lunch */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 திகதி &amp; நேர விவரங்கள்
               </h4>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    நடைபெறும் திகதி
+                    நடைபெறும் திகதி <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="date"
                     min={!editingBooking ? getTodayISO() : undefined}
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -1395,7 +1427,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventTime}
                     onChange={(e) => setEventTime(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
@@ -1446,7 +1478,7 @@ export function TamilBookingFormModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    விருந்தினர்களின் தொகை
+                    விருந்தினர்களின் தொகை <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
@@ -1456,14 +1488,14 @@ export function TamilBookingFormModal({
                       setGuestCount(sanitizeNumericInput(e.target.value))
                     }
                     placeholder="350"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 3: Puberty Ceremony Items & Hall Amenities */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மண்டப வசதிகள் &amp; விழா பொருட்கள்
               </h4>
@@ -1477,7 +1509,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.oonjal ?? ""}
                     onChange={(e) => setDetail("oonjal", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1489,7 +1521,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.pallakku ?? ""}
                     onChange={(e) => setDetail("pallakku", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1501,7 +1533,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.adukkuVilakku ?? ""}
                     onChange={(e) => setDetail("adukkuVilakku", e.target.value)}
                     placeholder="ஆம் / எண்ணிக்கை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1511,7 +1543,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventDetails.pooThattu ?? ""}
                     onChange={(e) => setDetail("pooThattu", e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     <option value="5">5</option>
@@ -1527,7 +1559,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventDetails.kuthuVilakku ?? ""}
                     onChange={(e) => setDetail("kuthuVilakku", e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     <option value="5">5</option>
@@ -1545,7 +1577,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("kamatchiVilakku", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     <option value="5">5</option>
@@ -1561,7 +1593,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventDetails.mayilVilakku ?? ""}
                     onChange={(e) => setDetail("mayilVilakku", e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     <option value="5">5</option>
@@ -1579,7 +1611,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.thattu11 ?? ""}
                     onChange={(e) => setDetail("thattu11", e.target.value)}
                     placeholder="11 / ஆம்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1591,7 +1623,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.aandalMaalai ?? ""}
                     onChange={(e) => setDetail("aandalMaalai", e.target.value)}
                     placeholder="ஆம் / எண்ணிக்கை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1603,7 +1635,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.flowerShower ?? ""}
                     onChange={(e) => setDetail("flowerShower", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1615,7 +1647,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.thavilOption ?? ""}
                     onChange={(e) => setDetail("thavilOption", e.target.value)}
                     placeholder="வெளி தவில் விபரம்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1627,14 +1659,14 @@ export function TamilBookingFormModal({
                     value={eventDetails.nkThavil ?? ""}
                     onChange={(e) => setDetail("nkThavil", e.target.value)}
                     placeholder="ஆம் / இல்லை"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 4: Manavarai & Decor */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 மணவறை &amp; அலங்காரம்
               </h4>
@@ -1648,7 +1680,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("externalManavaraiType", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேவையில்லை</option>
                     <option value="Natural">Natural</option>
@@ -1665,7 +1697,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("manavaraiMakerName", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1683,7 +1715,7 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
                 <div>
@@ -1695,7 +1727,7 @@ export function TamilBookingFormModal({
                     onChange={(e) =>
                       setDetail("nkManavaraiDecorType", e.target.value)
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேவையில்லை</option>
                     <option value="Natural">Natural</option>
@@ -1717,14 +1749,14 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 5: Video Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 வீடியோ விவரங்கள்
               </h4>
@@ -1738,7 +1770,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.videoName ?? ""}
                     onChange={(e) => setDetail("videoName", e.target.value)}
                     placeholder="வீடியோ ஸ்டுடியோ / பதிவாளர் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1756,14 +1788,14 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 6: Feast Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 விருந்து விவரங்கள்
               </h4>
@@ -1775,7 +1807,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventDetails.sambalChoice ?? ""}
                     onChange={(e) => setDetail("sambalChoice", e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும் (விருப்பம்)</option>
                     {SAMBAL_OPTIONS.map((opt) => (
@@ -1794,7 +1826,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.paneer ?? ""}
                     onChange={(e) => setDetail("paneer", e.target.value)}
                     placeholder="ஆம் / அளவு"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -1806,7 +1838,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.extraCurry ?? ""}
                     onChange={(e) => setDetail("extraCurry", e.target.value)}
                     placeholder="மேலதிக கறி விவரங்கள்..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
               </div>
@@ -1816,7 +1848,7 @@ export function TamilBookingFormModal({
           /* General Event Forms (Birthday Party, Other Events, Special events) */
           <div className="space-y-4">
             {/* Box 1: Event-Specific Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 நிகழ்வு விவரங்கள்
               </h4>
@@ -1839,7 +1871,7 @@ export function TamilBookingFormModal({
                         )
                       }
                       placeholder={field.tamilPlaceholder}
-                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     />
                   </div>
                 ))}
@@ -1859,21 +1891,21 @@ export function TamilBookingFormModal({
             </div>
 
             {/* Box 2: Common Schedule, AC & Dining */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 திகதி &amp; நேர விவரங்கள்
               </h4>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    நடைபெறும் திகதி
+                    நடைபெறும் திகதி <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="date"
                     min={!editingBooking ? getTodayISO() : undefined}
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
                   />
                 </div>
                 <div>
@@ -1883,7 +1915,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventTime}
                     onChange={(e) => setEventTime(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும்</option>
                     {EVENT_TIME_SLOTS_TAMIL.map((slot) => (
@@ -1915,7 +1947,7 @@ export function TamilBookingFormModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    விருந்தினர்களின் தொகை
+                    விருந்தினர்களின் தொகை <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
@@ -1925,14 +1957,14 @@ export function TamilBookingFormModal({
                       setGuestCount(sanitizeNumericInput(e.target.value))
                     }
                     placeholder="200"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 3: Common Video Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 வீடியோ விவரங்கள்
               </h4>
@@ -1946,7 +1978,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.videoName ?? ""}
                     onChange={(e) => setDetail("videoName", e.target.value)}
                     placeholder="வீடியோ ஸ்டுடியோ / பதிவாளர் பெயர்"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
@@ -1964,14 +1996,14 @@ export function TamilBookingFormModal({
                       )
                     }
                     placeholder="077 ..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
                   />
                 </div>
               </div>
             </div>
 
             {/* Box 4: Common Feast Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <div className="rounded-xl border border-slate-300 bg-slate-50/60 p-4">
               <h4 className="mb-3 text-xs font-bold text-[#0F2942]">
                 விருந்து விவரங்கள்
               </h4>
@@ -1983,7 +2015,7 @@ export function TamilBookingFormModal({
                   <select
                     value={eventDetails.sambalChoice ?? ""}
                     onChange={(e) => setDetail("sambalChoice", e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   >
                     <option value="">தேர்ந்தெடுக்கவும் (விருப்பம்)</option>
                     {SAMBAL_OPTIONS.map((opt) => (
@@ -2002,7 +2034,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.paneer ?? ""}
                     onChange={(e) => setDetail("paneer", e.target.value)}
                     placeholder="ஆம் / அளவு"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div className="sm:col-span-3">
@@ -2014,7 +2046,7 @@ export function TamilBookingFormModal({
                     value={eventDetails.extraCurry ?? ""}
                     onChange={(e) => setDetail("extraCurry", e.target.value)}
                     placeholder="மேலதிக கறி விவரங்கள்..."
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
+                    className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
               </div>
@@ -2026,7 +2058,7 @@ export function TamilBookingFormModal({
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              முதன்மை தொடர்பு எண் (இலங்கை எண்)
+              முதன்மை தொடர்பு எண் (இலங்கை எண்) <span className="text-rose-600">*</span>
             </label>
             <input
               type="tel"
@@ -2036,13 +2068,13 @@ export function TamilBookingFormModal({
                 setContactInfo(sanitizePhoneInput(e.target.value))
               }
               placeholder="077 451 2290"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm tabular-nums"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm tabular-nums"
             />
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              மொத்த தொகை (LKR)
+              மொத்த தொகை (LKR) <span className="text-rose-600">*</span>
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-slate-500">
@@ -2056,7 +2088,7 @@ export function TamilBookingFormModal({
                   setTotalAmount(sanitizeNumericInput(e.target.value))
                 }
                 placeholder="450000"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-12 text-sm tabular-nums"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-12 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -2083,7 +2115,7 @@ export function TamilBookingFormModal({
                     ? "மேலதிக கட்டணங்களை Payments பக்கத்தில் சேர்க்கவும்"
                     : undefined
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-12 text-sm tabular-nums disabled:bg-slate-50 disabled:text-slate-500"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-white pr-3 pl-12 text-sm tabular-nums disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
           </div>
@@ -2098,12 +2130,12 @@ export function TamilBookingFormModal({
             value={specialRequirements}
             onChange={(e) => setSpecialRequirements(e.target.value)}
             placeholder="மேலதிக குறிப்புகள்..."
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           />
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-300/80 pt-4">
           <div className="flex items-center gap-2">
             <Button
               type="button"

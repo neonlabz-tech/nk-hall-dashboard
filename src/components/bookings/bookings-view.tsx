@@ -261,7 +261,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search existing bookings by ID, Customer Name, Event Name, or Phone..."
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-300 bg-white pr-4 pl-10 text-sm focus:border-[#0F2942] focus:outline-none"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -281,7 +281,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
             <Select
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             >
               <option value="">All Event Types</option>
               {EVENT_TYPES.map((t) => (
@@ -294,7 +294,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
             <Select
               value={hall}
               onChange={(e) => setHall(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             >
               <option value="">All Halls (NK1 &amp; NK2)</option>
               <option value="NK1">Hall NK1</option>
@@ -305,13 +305,13 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               type="date"
               value={eventDate}
               onChange={(e) => setEventDate(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             />
 
             <Select
               value={paymentStatus}
               onChange={(e) => setPaymentStatus(e.target.value)}
-              className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+              className="h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
             >
               <option value="">All Payment Statuses</option>
               <option value="Paid">Paid</option>
@@ -323,7 +323,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
               <Select
                 value={bookingStatus}
                 onChange={(e) => setBookingStatus(e.target.value)}
-                className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
+                className="h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 focus:border-[#0F2942] focus:bg-white focus:outline-none"
               >
                 <option value="">All Booking Statuses</option>
                 <option value="Confirmed">Confirmed</option>
@@ -342,7 +342,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] table-fixed text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-medium text-slate-500">
+                <tr className="border-b border-slate-300/80 bg-slate-50/70 text-[11px] font-medium text-slate-500">
                   <th className="w-[12%] px-3 py-3">Booking</th>
                   <th className="w-[21%] px-3 py-3">Customer &amp; Event</th>
                   <th className="w-[14%] px-3 py-3">Type / Hall</th>
@@ -352,7 +352,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                   <th className="w-[12%] px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {loading ? (
                   <tr>
                     <td
@@ -450,7 +450,7 @@ export function BookingsView({ userRole }: { userRole: UserRole }) {
                             })
                           }
                           aria-label={`Change status for ${b.id}`}
-                          className="h-7 rounded-md border border-slate-200 bg-white pr-7 pl-2 text-[11px] font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none cursor-pointer"
+                          className="h-7 rounded-md border border-slate-300 bg-white pr-7 pl-2 text-[11px] font-medium text-slate-700 focus:border-[#0F2942] focus:outline-none cursor-pointer"
                         >
                           <option value="Pending">Pending</option>
                           <option value="Confirmed">Confirmed</option>

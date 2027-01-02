@@ -7,18 +7,22 @@ import type {
   BookingStatus,
   Customer,
   EventCategoryConfig,
+  ExpenseRecord,
   HallCode,
   PaymentRecord,
   PaymentStatus,
   SessionUser,
+  Staff,
   UserAccount,
 } from "@/types";
 
 export interface DbCollections {
   users: Collection<UserAccount>;
   customers: Collection<Customer>;
+  staffs: Collection<Staff>;
   bookings: Collection<Booking>;
   payments: Collection<PaymentRecord>;
+  expenses: Collection<ExpenseRecord>;
   eventConfigs: Collection<EventCategoryConfig>;
   activityLogs: Collection<ActivityLog>;
 }
@@ -41,10 +45,16 @@ async function ensureSeeded(cols: DbCollections): Promise<void> {
         cols.users.createIndex({ id: 1 }, { unique: true }),
         cols.users.createIndex({ email: 1 }, { unique: true }),
         cols.customers.createIndex({ id: 1 }, { unique: true }),
+        cols.staffs.createIndex({ id: 1 }, { unique: true }),
         cols.bookings.createIndex({ id: 1 }, { unique: true }),
         cols.bookings.createIndex({ hall: 1, eventDate: 1 }),
         cols.payments.createIndex({ id: 1 }, { unique: true }),
         cols.payments.createIndex({ bookingId: 1 }),
+        cols.expenses.createIndex({ id: 1 }, { unique: true }),
+        cols.expenses.createIndex({ expenseDate: -1 }),
+        cols.expenses.createIndex({ category: 1 }),
+        cols.expenses.createIndex({ staffId: 1 }),
+        cols.expenses.createIndex({ bookingId: 1 }),
         cols.eventConfigs.createIndex({ id: 1 }, { unique: true }),
       ]);
     })().catch((err) => {
@@ -60,8 +70,10 @@ export async function getCollections(): Promise<DbCollections> {
   const cols: DbCollections = {
     users: db.collection<UserAccount>("users"),
     customers: db.collection<Customer>("customers"),
+    staffs: db.collection<Staff>("staffs"),
     bookings: db.collection<Booking>("bookings"),
     payments: db.collection<PaymentRecord>("payments"),
+    expenses: db.collection<ExpenseRecord>("expenses"),
     eventConfigs: db.collection<EventCategoryConfig>("event_configs"),
     activityLogs: db.collection<ActivityLog>("activity_logs"),
   };

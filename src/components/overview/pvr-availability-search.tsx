@@ -97,9 +97,9 @@ export function PvrAvailabilitySearch({
     <Card>
       <CardContent className="p-5 sm:p-6">
         {/* Clean Minimal Header */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/80 pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-[#0F2942]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-[#0F2942]">
               <CalendarDays className="h-4 w-4" />
             </div>
             <div>
@@ -128,7 +128,7 @@ export function PvrAvailabilitySearch({
               <select
                 value={eventType}
                 onChange={(e) => setEventType(e.target.value as EventTypeKey)}
-                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full appearance-none rounded-lg border border-slate-300 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors focus:border-[#0F2942] focus:outline-none"
               >
                 {EVENT_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -150,7 +150,7 @@ export function PvrAvailabilitySearch({
                 onChange={(e) => {
                   setHall(e.target.value as HallCode);
                 }}
-                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors focus:border-[#0F2942] focus:outline-none"
+                className="h-10 w-full appearance-none rounded-lg border border-slate-300 bg-white pr-9 pl-3 text-sm text-slate-900 transition-colors focus:border-[#0F2942] focus:outline-none"
               >
                 {(["NK1", "NK2"] as HallCode[]).map((h) => (
                   <option key={h} value={h}>
@@ -169,7 +169,7 @@ export function PvrAvailabilitySearch({
             <button
               type="button"
               onClick={() => setDatePickerOpen((prev) => !prev)}
-              className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 transition-colors hover:border-slate-300 focus:border-[#0F2942] focus:outline-none cursor-pointer"
+              className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 transition-colors hover:border-slate-300 focus:border-[#0F2942] focus:outline-none cursor-pointer"
             >
               <span className="tabular-nums">
                 {eventDate ? formatDate(eventDate) : "Select date"}
@@ -178,7 +178,7 @@ export function PvrAvailabilitySearch({
             </button>
 
             {datePickerOpen && (
-              <div className="absolute top-full left-0 z-30 mt-1.5 w-72 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+              <div className="absolute top-full left-0 z-30 mt-1.5 w-72 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-300 bg-white p-3 shadow-lg">
                 <div className="mb-2 flex items-center justify-between">
                   <button
                     type="button"

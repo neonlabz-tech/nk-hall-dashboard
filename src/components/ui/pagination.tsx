@@ -50,7 +50,7 @@ export function PaginationBar({
   const endIndex = Math.min(startIndex + pageSize, totalItems);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-300/80 px-4 py-3 text-xs text-slate-600">
       <span>
         Showing{" "}
         <span className="font-semibold text-slate-900">{startIndex + 1}</span>
@@ -81,7 +81,7 @@ export function PaginationBar({
               className={`h-8 min-w-8 rounded-lg px-2 text-xs font-medium transition-colors cursor-pointer ${
                 pageNum === safePage
                   ? "bg-[#0F2942] text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               {pageNum}

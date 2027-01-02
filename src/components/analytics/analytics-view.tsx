@@ -20,7 +20,6 @@ import {
   Check,
   ChevronDown,
   Download,
-  FileSpreadsheet,
   FileText,
   ShieldAlert,
 } from "lucide-react";
@@ -51,6 +50,8 @@ interface AnalyticsResponse {
     partialBookings: number;
     unpaidBookings: number;
     totalCollected: number;
+    totalExpenses: number;
+    netProfit: number;
     outstandingBalance: number;
   };
   monthlyBookings: Array<{
@@ -65,9 +66,12 @@ interface AnalyticsResponse {
   monthlyRevenue: Array<{
     month: string;
     collected: number;
+    expenses: number;
+    profit: number;
     transactions: number;
   }>;
   paymentMethodBreakdown: Array<{ method: string; amount: number }>;
+  expenseCategoryBreakdown?: Array<{ category: string; amount: number }>;
   eventTypeDistribution: Array<{ eventType: string; count: number }>;
   hallComparison: Array<{
     hall: string;
@@ -77,6 +81,10 @@ interface AnalyticsResponse {
   }>;
   bookingsRows: ReportExportPayload["bookingsRows"];
   paymentsRows: ReportExportPayload["paymentsRows"];
+  expensesRows?: ReportExportPayload["expensesRows"];
+  staffSummaryRows?: ReportExportPayload["staffSummaryRows"];
+  staffPaymentsRows?: ReportExportPayload["staffPaymentsRows"];
+  customerSummaryRows?: ReportExportPayload["customerSummaryRows"];
 }
 
 const RANGE_OPTIONS = [
@@ -177,12 +185,22 @@ export function AnalyticsView({
         totalBookings: data.summary.totalBookings,
         confirmedBookings: data.summary.confirmedBookings,
         pendingBookings: data.summary.pendingBookings,
+        holdBookings: data.summary.holdBookings,
         cancelledBookings: data.summary.cancelledBookings,
         totalCollected: data.summary.totalCollected,
+        totalExpenses: data.summary.totalExpenses,
+        netProfit: data.summary.netProfit,
         outstandingBalance: data.summary.outstandingBalance,
       },
+      hallComparison: data.hallComparison,
+      paymentMethodBreakdown: data.paymentMethodBreakdown,
+      expenseCategoryBreakdown: data.expenseCategoryBreakdown,
       bookingsRows: data.bookingsRows,
       paymentsRows: data.paymentsRows,
+      expensesRows: data.expensesRows,
+      staffSummaryRows: data.staffSummaryRows,
+      staffPaymentsRows: data.staffPaymentsRows,
+      customerSummaryRows: data.customerSummaryRows,
     };
   }
 
@@ -190,16 +208,8 @@ export function AnalyticsView({
     const payload = buildExportPayload();
     if (!payload) return;
     const { exportAnalyticsToPDF } = await import("@/lib/export");
-    exportAnalyticsToPDF(payload);
+    await exportAnalyticsToPDF(payload);
     showToast("PDF report downloaded.", "success");
-  }
-
-  async function handleExportExcel() {
-    const payload = buildExportPayload();
-    if (!payload) return;
-    const { exportAnalyticsToExcel } = await import("@/lib/export");
-    exportAnalyticsToExcel(payload);
-    showToast("Excel report downloaded.", "success");
   }
 
   return (
@@ -215,7 +225,7 @@ export function AnalyticsView({
                 aria-expanded={mobileRangeOpen}
                 aria-haspopup="listbox"
                 onClick={() => setMobileRangeOpen((o) => !o)}
-                className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors focus:border-[#0F2942] focus:bg-white focus:outline-none cursor-pointer"
+                className="flex h-9 w-full items-center justify-between rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition-colors focus:border-[#0F2942] focus:bg-white focus:outline-none cursor-pointer"
               >
                 <span>
                   {RANGE_OPTIONS.find((opt) => opt.id === range)?.label}
@@ -231,7 +241,7 @@ export function AnalyticsView({
                 <div
                   role="listbox"
                   aria-label="Date range options"
-                  className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+                  className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-slate-300 bg-white p-1 shadow-lg"
                 >
                   {RANGE_OPTIONS.map((opt) => {
                     const active = range === opt.id;
@@ -283,37 +293,29 @@ export function AnalyticsView({
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-xs sm:w-auto"
+                  className="h-9 w-full min-w-0 rounded-lg border border-slate-300 px-2.5 text-xs sm:w-auto"
                 />
                 <span className="text-xs text-slate-400">to</span>
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="h-9 w-full min-w-0 rounded-lg border border-slate-200 px-2.5 text-xs sm:w-auto"
+                  className="h-9 w-full min-w-0 rounded-lg border border-slate-300 px-2.5 text-xs sm:w-auto"
                 />
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+          <div className="flex w-full items-center sm:w-auto">
             <Button
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={handleExportPDF}
               disabled={!data}
             >
               <FileText className="h-4 w-4 text-rose-600" />
               Export PDF
-            </Button>
-            <Button
-              variant="gold"
-              size="sm"
-              onClick={handleExportExcel}
-              disabled={!data}
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              Export Excel
             </Button>
           </div>
         </CardContent>
@@ -330,19 +332,19 @@ export function AnalyticsView({
       )}
 
       {/* Financial & Booking KPI Summary */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         <Card>
           <CardContent className="p-3.5 sm:p-5">
             <p className="text-xs font-medium text-slate-500">
-              Actual Payments Collected
+              Total Income (Bookings)
             </p>
-            <p className="mt-1 text-lg font-bold text-emerald-700 sm:text-2xl">
+            <p className="mt-1 text-lg font-bold text-emerald-700 sm:text-2xl tabular-nums">
               {loading || !data
                 ? "..."
                 : formatCurrency(data.summary.totalCollected)}
             </p>
             <p className="mt-1 text-[11px] text-slate-400">
-              Based strictly on recorded transactions
+              Actual recorded booking collections
             </p>
           </CardContent>
         </Card>
@@ -350,9 +352,45 @@ export function AnalyticsView({
         <Card>
           <CardContent className="p-3.5 sm:p-5">
             <p className="text-xs font-medium text-slate-500">
-              Outstanding Balances
+              Total Expenses &amp; Salaries
             </p>
-            <p className="mt-1 text-lg font-bold text-amber-700 sm:text-2xl">
+            <p className="mt-1 text-lg font-bold text-rose-700 sm:text-2xl tabular-nums">
+              {loading || !data
+                ? "..."
+                : formatCurrency(data.summary.totalExpenses)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Salaries, utilities, catering &amp; hall costs
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-3.5 sm:p-5">
+            <p className="text-xs font-medium text-slate-500">Net Profit</p>
+            <p
+              className={`mt-1 text-lg font-bold sm:text-2xl tabular-nums ${
+                (data?.summary.netProfit ?? 0) >= 0
+                  ? "text-emerald-700"
+                  : "text-rose-700"
+              }`}
+            >
+              {loading || !data
+                ? "..."
+                : formatCurrency(data.summary.netProfit)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Total Income minus Total Expenses
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-3.5 sm:p-5">
+            <p className="text-xs font-medium text-slate-500">
+              Hold / Balance Payment
+            </p>
+            <p className="mt-1 text-lg font-bold text-amber-700 sm:text-2xl tabular-nums">
               {loading || !data
                 ? "..."
                 : formatCurrency(data.summary.outstandingBalance)}
@@ -370,7 +408,7 @@ export function AnalyticsView({
             <p className="text-xs font-medium text-slate-500">
               Total Bookings ({data?.dateRange.label ?? "..."})
             </p>
-            <p className="mt-1 text-lg font-bold text-[#0F2942] sm:text-2xl">
+            <p className="mt-1 text-lg font-bold text-[#0F2942] sm:text-2xl tabular-nums">
               {loading || !data ? "..." : data.summary.totalBookings}
             </p>
             <p className="mt-1 text-[11px] text-slate-400">
@@ -385,7 +423,7 @@ export function AnalyticsView({
             <p className="text-xs font-medium text-slate-500">
               Cancelled Reservations
             </p>
-            <p className="mt-1 text-lg font-bold text-rose-700 sm:text-2xl">
+            <p className="mt-1 text-lg font-bold text-rose-700 sm:text-2xl tabular-nums">
               {loading || !data ? "..." : data.summary.cancelledBookings}
             </p>
             <p className="mt-1 text-[11px] text-slate-400">
@@ -450,9 +488,9 @@ export function AnalyticsView({
 
         <Card>
           <CardHeader>
-            <CardTitle>Monthly Payment Collections (Actual)</CardTitle>
+            <CardTitle>Monthly Income vs Expenses (LKR)</CardTitle>
             <CardDescription>
-              Actual recorded payment collections in LKR
+              Actual recorded booking collections compared against expenses &amp; salaries
             </CardDescription>
           </CardHeader>
           <CardContent className="h-80 pl-3 sm:pl-6">
@@ -471,10 +509,17 @@ export function AnalyticsView({
                 <Tooltip
                   formatter={(value) => formatCurrency(Number(value))}
                 />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar
                   dataKey="collected"
-                  name="Collected (LKR)"
+                  name="Income (LKR)"
                   fill="#0F2942"
+                  radius={[6, 6, 0, 0]}
+                />
+                <Bar
+                  dataKey="expenses"
+                  name="Expenses (LKR)"
+                  fill="#e11d48"
                   radius={[6, 6, 0, 0]}
                 />
               </BarChart>
@@ -533,11 +578,11 @@ export function AnalyticsView({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(data?.hallComparison ?? []).map((h) => (
                 <div
                   key={h.hall}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+                  className="rounded-xl border border-slate-300 bg-slate-50 p-3.5"
                 >
                   <div className="flex items-center justify-between">
                     <Badge variant="gold">Hall {h.hall}</Badge>
@@ -598,11 +643,11 @@ export function AnalyticsView({
             variant="primary"
             size="sm"
             className="self-start shrink-0 whitespace-nowrap sm:self-auto"
-            onClick={handleExportExcel}
+            onClick={handleExportPDF}
             disabled={!data}
           >
             <Download className="h-3.5 w-3.5" />
-            Download Ledger
+            Download PDF Ledger
           </Button>
         </CardHeader>
         <CardContent>
@@ -610,7 +655,7 @@ export function AnalyticsView({
             {(data?.paymentMethodBreakdown ?? []).map((item) => (
               <div
                 key={item.method}
-                className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                className="rounded-xl border border-slate-300 bg-slate-50/70 p-4"
               >
                 <p className="text-xs font-semibold text-slate-500">
                   {item.method}
