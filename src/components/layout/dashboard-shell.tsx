@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const ICON_MAP: Record<NavItem["icon"], React.ComponentType<{ className?: string
   LayoutDashboard,
   CalendarCheck,
   Users,
+  UserCog,
   CreditCard,
   BarChart3,
   Settings,
@@ -46,9 +48,17 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
     title: "Customer Management",
     subtitle: "Manage client profiles, contact numbers, and complete event histories",
   },
+  "/staffs": {
+    title: "Staff Management",
+    subtitle: "Manage hall workers, salary rates, event assignments, and PDF payment reports",
+  },
+  "/finance": {
+    title: "Finance Management",
+    subtitle: "Booking income, staff salaries, hall expenses, and net profit",
+  },
   "/payments": {
-    title: "Payment Management",
-    subtitle: "Record manual payments, monitor balances, and track payment status",
+    title: "Finance Management",
+    subtitle: "Booking income, staff salaries, hall expenses, and net profit",
   },
   "/analytics": {
     title: "Analytics & Reports",
@@ -56,7 +66,7 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   "/settings": {
     title: "Super Admin Settings",
-    subtitle: "Manage admin accounts, Tamil booking form configurations, and audit logs",
+    subtitle: "Manage admin accounts and system activity audit logs",
   },
 };
 
@@ -98,7 +108,8 @@ export function DashboardShell({
 
   const mainNav = SIDEBAR_NAV_ITEMS.filter(
     (item) =>
-      item.section === "main" && user.allowedPages.includes(item.key)
+      item.section === "main" &&
+      (user.role === "super_admin" || user.allowedPages.includes(item.key))
   );
   const adminNav = SIDEBAR_NAV_ITEMS.filter(
     (item) =>
@@ -126,28 +137,46 @@ export function DashboardShell({
   }
 
   const renderSidebarContent = (isMobile = false) => (
-    <div className="flex h-full flex-col bg-[#0F2942] text-white">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#6B0A14] via-[#2E060B] to-black text-white">
       {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+      <div
+        className={cn(
+          "flex h-16 items-center border-b border-white/10",
+          collapsed && !isMobile
+            ? "justify-center gap-1 px-2"
+            : "justify-between px-4"
+        )}
+      >
         <Link
           href="/"
-          className="flex items-center gap-3 overflow-hidden"
+          className={cn(
+            "flex items-center gap-3",
+            collapsed && !isMobile ? "shrink-0" : "min-w-0 overflow-hidden"
+          )}
           onClick={() => isMobile && setMobileOpen(false)}
         >
-          <div className="relative h-9 w-9 shrink-0">
+          <div
+            className={cn(
+              "relative flex shrink-0 items-center justify-center rounded-lg bg-white p-0.5 shadow-sm",
+              collapsed && !isMobile ? "h-8 w-8" : "h-10 w-10"
+            )}
+          >
             <Image
-              src="/images/nk-logo.svg"
-              alt="NK Wedding Hall Logo"
+              src="/images/nk-logo.png"
+              alt="NK Function Hall Logo"
               width={36}
               height={36}
               priority
-              className="rounded-lg"
+              className={cn(
+                "rounded-md object-contain",
+                collapsed && !isMobile ? "h-7 w-7" : "h-9 w-9"
+              )}
             />
           </div>
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-wide text-white">
-                NK Wedding Hall
+                NK Function Hall
               </p>
               <p className="truncate text-[11px] text-[#C8A24E]">
                 Admin Dashboard
@@ -169,7 +198,10 @@ export function DashboardShell({
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="hidden rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white lg:inline-flex cursor-pointer"
+            className={cn(
+              "hidden shrink-0 rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white lg:inline-flex cursor-pointer",
+              collapsed ? "p-1" : "p-1.5"
+            )}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
@@ -270,11 +302,11 @@ export function DashboardShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#f6f8fb]">
+    <div className="flex min-h-screen bg-[#e6edf5]">
       {/* Desktop Fixed Left Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 transition-all duration-200 lg:block",
+          "fixed inset-y-0 left-0 z-30 hidden border-r border-slate-400/60 transition-all duration-200 lg:block",
           collapsed ? "w-[74px]" : "w-64"
         )}
       >
@@ -304,7 +336,7 @@ export function DashboardShell({
         )}
       >
         {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-300 bg-white/95 px-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -330,18 +362,10 @@ export function DashboardShell({
               onClick={() => setProfileMenuOpen((prev) => !prev)}
               aria-expanded={profileMenuOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white py-1.5 pr-2.5 pl-2 text-left transition-colors hover:bg-slate-50 cursor-pointer"
+              className="flex items-center gap-2.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-left transition-colors hover:bg-slate-50 cursor-pointer"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0F2942] text-xs font-semibold text-[#C8A24E]">
-                {user.name
-                  .split(" ")
-                  .map((n) => n[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-xs font-semibold leading-tight text-slate-900">
+              <div className="min-w-0">
+                <p className="max-w-[120px] truncate text-xs font-semibold leading-tight text-slate-900 sm:max-w-none">
                   {user.name}
                 </p>
                 <p className="text-[11px] leading-tight text-slate-500">
@@ -359,9 +383,9 @@ export function DashboardShell({
             {profileMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
+                className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-slate-300 bg-white py-1 shadow-lg"
               >
-                <div className="border-b border-slate-100 px-3.5 py-2.5">
+                <div className="border-b border-slate-200 px-3.5 py-2.5">
                   <p className="truncate text-xs font-semibold text-slate-900">
                     {user.name}
                   </p>

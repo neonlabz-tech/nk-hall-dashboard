@@ -14,10 +14,15 @@ const VALID_PAGES: PagePermissionKey[] = [
   "overview",
   "bookings",
   "customers",
+  "staffs",
   "payments",
   "analytics",
   "settings",
 ];
+
+function isMainSuperAdmin(user: { id: string; username: string }): boolean {
+  return user.id === "USR-001" || user.username.toLowerCase() === "superadmin";
+}
 
 function sanitizePages(pages: unknown, role: UserRole): PagePermissionKey[] {
   if (!Array.isArray(pages)) return getDefaultPagesForRole(role);
@@ -155,6 +160,10 @@ export async function PATCH(request: Request) {
   try {
     const body = (await request.json()) as {
       id?: string;
+      name?: string;
+      username?: string;
+      email?: string;
+      password?: string;
       active?: boolean;
       role?: UserRole;
       allowedPages?: PagePermissionKey[];
@@ -172,23 +181,118 @@ export async function PATCH(request: Request) {
     if (!target) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
     }
-    if (target.id === auth.user.id && body.active === false) {
+
+    const isSelf = target.id === auth.user.id;
+    const isProtectedSuperAdmin = isSelf || isMainSuperAdmin(target);
+
+    if (isProtectedSuperAdmin && body.active === false) {
       return NextResponse.json(
-        { error: "You cannot deactivate your own Super Admin account." },
+        { error: "The main Super Admin account cannot be deactivated." },
         { status: 400 }
       );
     }
-    if (target.username === "owner" && body.active === false) {
+    if (isProtectedSuperAdmin && body.role && body.role !== "super_admin") {
       return NextResponse.json(
-        { error: "The primary Owner account cannot be deactivated." },
+        { error: "The main Super Admin role cannot be downgraded." },
         { status: 400 }
       );
     }
 
     const updates: Record<string, unknown> = {};
+    const changedFields: string[] = [];
+
+    if (body.name !== undefined) {
+      const trimmedName = body.name.trim();
+      if (!trimmedName) {
+        return NextResponse.json(
+          { error: "Full name cannot be empty." },
+          { status: 400 }
+        );
+      }
+      if (trimmedName !== target.name) {
+        updates.name = trimmedName;
+        changedFields.push(`Name -> ${trimmedName}`);
+      }
+    }
+
+    if (body.username !== undefined) {
+      const normalizedUsername = body.username.trim().toLowerCase();
+      if (!normalizedUsername || normalizedUsername.length < 3) {
+        return NextResponse.json(
+          { error: "Username must be at least 3 characters." },
+          { status: 400 }
+        );
+      }
+      if (/\s/.test(normalizedUsername)) {
+        return NextResponse.json(
+          { error: "Username cannot contain spaces." },
+          { status: 400 }
+        );
+      }
+      if (normalizedUsername !== target.username.toLowerCase()) {
+        const otherUsers = await cols.users
+          .find({ id: { $ne: target.id } })
+          .toArray();
+        const duplicateUsername = otherUsers.some(
+          (u) => u.username.toLowerCase() === normalizedUsername
+        );
+        if (duplicateUsername) {
+          return NextResponse.json(
+            { error: `Username "@${normalizedUsername}" is already taken.` },
+            { status: 409 }
+          );
+        }
+        updates.username = normalizedUsername;
+        changedFields.push(`Username -> @${normalizedUsername}`);
+      }
+    }
+
+    if (body.email !== undefined) {
+      const normalizedEmail = body.email.trim().toLowerCase();
+      if (!isValidEmail(normalizedEmail)) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 }
+        );
+      }
+      if (normalizedEmail !== target.email.toLowerCase()) {
+        const otherUsers = await cols.users
+          .find({ id: { $ne: target.id } })
+          .toArray();
+        const duplicateEmail = otherUsers.some(
+          (u) => u.email.toLowerCase() === normalizedEmail
+        );
+        if (duplicateEmail) {
+          return NextResponse.json(
+            { error: `Email "${normalizedEmail}" is already in use.` },
+            { status: 409 }
+          );
+        }
+        updates.email = normalizedEmail;
+        changedFields.push(`Email -> ${normalizedEmail}`);
+      }
+    }
+
+    if (body.password !== undefined && body.password.trim() !== "") {
+      if (body.password.length < 6) {
+        return NextResponse.json(
+          { error: "New password must be at least 6 characters." },
+          { status: 400 }
+        );
+      }
+      updates.passwordHash = hashPassword(body.password);
+      changedFields.push("Password updated");
+    }
+
     const nextRole = body.role ?? target.role;
-    if (body.active !== undefined) updates.active = body.active;
-    if (body.role !== undefined) updates.role = body.role;
+    if (body.active !== undefined && body.active !== target.active) {
+      updates.active = body.active;
+      changedFields.push(`Active -> ${body.active}`);
+    }
+    if (body.role !== undefined && body.role !== target.role) {
+      updates.role = body.role;
+      changedFields.push(`Role -> ${body.role}`);
+    }
     if (body.allowedPages !== undefined) {
       if (body.allowedPages.length === 0) {
         return NextResponse.json(
@@ -197,16 +301,21 @@ export async function PATCH(request: Request) {
         );
       }
       updates.allowedPages = sanitizePages(body.allowedPages, nextRole);
+      changedFields.push(
+        `Pages -> ${(updates.allowedPages as PagePermissionKey[]).join(", ")}`
+      );
     }
 
-    await cols.users.updateOne({ id: target.id }, { $set: updates });
+    if (Object.keys(updates).length > 0) {
+      await cols.users.updateOne({ id: target.id }, { $set: updates });
+    }
     const updated = await cols.users.findOne({ id: target.id });
 
     await appendActivityLog(
       auth.user,
       "Settings",
-      "USER_UPDATED",
-      `Updated account ${target.email} (Role: ${nextRole}, Active: ${updated?.active}, Pages: ${(updated?.allowedPages ?? []).join(", ")})`,
+      updates.passwordHash ? "USER_PASSWORD_UPDATED" : "USER_UPDATED",
+      `Updated account ${updated?.name ?? target.name} (@${updated?.username ?? target.username})${changedFields.length > 0 ? `: ${changedFields.join(", ")}` : ""}`,
       target.id
     );
 
@@ -218,6 +327,62 @@ export async function PATCH(request: Request) {
   } catch {
     return NextResponse.json(
       { error: "Failed to update account." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requirePageAccess("settings");
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    let targetId = (searchParams.get("id") || "").trim();
+    if (!targetId) {
+      try {
+        const body = (await request.json()) as { id?: string };
+        targetId = (body.id || "").trim();
+      } catch {
+        // No JSON body
+      }
+    }
+
+    if (!targetId) {
+      return NextResponse.json(
+        { error: "User ID is required." },
+        { status: 400 }
+      );
+    }
+
+    const cols = await getCollections();
+    const target = await cols.users.findOne({ id: targetId });
+    if (!target) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+
+    if (target.id === auth.user.id || isMainSuperAdmin(target)) {
+      return NextResponse.json(
+        { error: "The main Super Admin account cannot be removed." },
+        { status: 400 }
+      );
+    }
+
+    await cols.users.deleteOne({ id: target.id });
+    await appendActivityLog(
+      auth.user,
+      "Settings",
+      "USER_DELETED",
+      `Removed admin account ${target.name} (@${target.username}, ${target.email})`,
+      target.id
+    );
+
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to remove admin account." },
       { status: 500 }
     );
   }

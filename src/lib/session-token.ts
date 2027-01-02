@@ -142,8 +142,11 @@ export function hasEdgePageAccess(
   user: SessionUser,
   page: PagePermissionKey
 ): boolean {
+  if (user.role === "super_admin") {
+    return true;
+  }
   if (page === "settings") {
-    return user.role === "super_admin";
+    return false;
   }
   return user.allowedPages.includes(page);
 }

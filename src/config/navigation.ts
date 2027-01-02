@@ -9,6 +9,7 @@ export interface NavItem {
     | "LayoutDashboard"
     | "CalendarCheck"
     | "Users"
+    | "UserCog"
     | "CreditCard"
     | "BarChart3"
     | "Settings";
@@ -45,10 +46,19 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
     section: "main",
   },
   {
+    key: "staffs",
+    label: "Staffs",
+    description: "Hall staff directory, salary rates, and payment reports",
+    href: "/staffs",
+    icon: "UserCog",
+    roles: ["super_admin", "admin_owner"],
+    section: "main",
+  },
+  {
     key: "payments",
-    label: "Payments",
-    description: "Record manual payments and track balances",
-    href: "/payments",
+    label: "Finance",
+    description: "Booking income, staff salaries, expenses, and net profit",
+    href: "/finance",
     icon: "CreditCard",
     roles: ["super_admin", "admin_owner"],
     section: "main",
@@ -75,9 +85,17 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
 
 export function getDefaultPagesForRole(role: UserRole): PagePermissionKey[] {
   if (role === "super_admin") {
-    return ["overview", "bookings", "customers", "payments", "analytics", "settings"];
+    return [
+      "overview",
+      "bookings",
+      "customers",
+      "staffs",
+      "payments",
+      "analytics",
+      "settings",
+    ];
   }
-  return ["overview", "bookings", "customers", "payments", "analytics"];
+  return ["overview", "bookings", "customers", "staffs", "payments", "analytics"];
 }
 
 export function getFirstAllowedHref(allowedPages: PagePermissionKey[]): string {

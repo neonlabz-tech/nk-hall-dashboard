@@ -85,7 +85,7 @@ export function HallAvailabilityCalendar({
           </p>
         </div>
 
-        <div className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-white p-0.5 sm:w-auto">
+        <div className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-300 bg-white p-0.5 sm:w-auto">
           <button
             type="button"
             onClick={() => setViewDate(new Date(year, month - 1, 1))}
@@ -109,8 +109,8 @@ export function HallAvailabilityCalendar({
       </CardHeader>
 
       <CardContent className="p-4">
-        <div className="overflow-hidden rounded-lg border border-slate-200">
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-[11px] font-semibold text-slate-500">
+        <div className="overflow-hidden rounded-lg border border-slate-300">
+          <div className="grid grid-cols-7 border-b border-slate-300 bg-slate-50 text-center text-[11px] font-semibold text-slate-500">
             {WEEKDAYS.map((w) => (
               <div key={w} className="py-2">
                 {w}

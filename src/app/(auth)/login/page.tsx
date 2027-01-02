@@ -67,19 +67,19 @@ export default function LoginPage() {
 
       {/* Top-Left Brand Logo */}
       <div className="absolute top-6 left-6 z-10 flex items-center gap-3">
-        <div className="rounded-xl bg-white/5 p-1 ring-1 ring-[#C8A24E]/40">
+        <div className="rounded-xl bg-white p-1 shadow-sm ring-1 ring-[#C8A24E]/50">
           <Image
-            src="/images/nk-logo.svg"
-            alt="NK Wedding Hall"
-            width={36}
-            height={36}
+            src="/images/nk-logo.png"
+            alt="NK Function Hall"
+            width={40}
+            height={40}
             priority
-            className="rounded-lg"
+            className="h-10 w-10 rounded-lg object-contain"
           />
         </div>
         <div>
           <span className="block text-sm font-semibold tracking-wide text-white">
-            NK Wedding Hall
+            NK Function Hall
           </span>
           <span className="block text-[10px] font-medium tracking-wider text-[#C8A24E] uppercase">
             Admin Portal
@@ -122,7 +122,7 @@ export default function LoginPage() {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 placeholder="name@nkweddinghall.com"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-[#0F2942]/10 focus:outline-none"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50/70 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-[#0F2942]/10 focus:outline-none"
               />
             </div>
           </div>
@@ -144,7 +144,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50/70 pr-10 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-[#0F2942]/10 focus:outline-none"
+                className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50/70 pr-10 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0F2942] focus:bg-white focus:ring-2 focus:ring-[#0F2942]/10 focus:outline-none"
               />
               <button
                 type="button"
